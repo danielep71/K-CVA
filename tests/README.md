@@ -13,7 +13,7 @@ a successful scaffold smoke test for #11. The repository tooling has its own tes
 
 | Location | Holds |
 | --- | --- |
-| `modules/` | VBA test modules: the harness `TEST_Harness` and the neutral example suite `TEST_Examples`. The case runner and the CVA suites come with the calculation |
+| `modules/` | VBA test modules: the harness `TEST_Harness` and the neutral example suite `TEST_Examples`, the prototype suite `TEST_Prototype` and the lookup evidence `TEST_BACVALookups` ([identifier lookups](#identifier-lookups)). The case runner and the CVA suites come with the calculation |
 | `fixtures/` | Synthetic inputs: counterparties, netting sets, hedges |
 | `expected/` | Expected results, each with its provenance |
 | `derivations/` | Python reference derivations that compute expected values from the documented method, separately from the code under test; created with the first one |
@@ -106,3 +106,46 @@ checked against its commit by `tools/check_excel_run.py`. Without Excel,
 `tools/test_vba_harness.py` checks what the source can show: the example
 suite's counts equal its cases and assertions, every case runs once with a
 unique identifier, and every documented record is written.
+
+<a id="identifier-lookups"></a>
+
+## Identifier lookups
+
+#223 changed how `CORE_BACVA.Calculate` finds and checks identifiers: one
+text-mode `Scripting.Dictionary` per table instead of a row-by-row scan,
+and tables passed `ByRef`. No formula changed, so the results and the
+errors must stay exactly the same. `TEST_BACVALookups` records the evidence,
+and `tools/Compare-KCVA-BACVALookups.ps1` runs it on a Windows host with
+Excel against the core of two commits:
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\Compare-KCVA-BACVALookups.ps1 -Before <commit>
+```
+
+- **Same test module on both sides.** The script reads `CORE_BACVA.bas`
+  at `-Before` and at `-After` (default `HEAD`) and `TEST_BACVALookups.bas`
+  at `-After`. It imports each pair into its own blank workbook, so the
+  same cases run against both cores. Nothing is checked out.
+- **Results file.** The cases of `TEST_Prototype`, the identifier cases of
+  #223 and a generated large case (1,000 counterparties, 10,000 netting
+  sets, 2,000 single-name hedges, 100 indices with 10 constituents each)
+  go into one results file per side. A Double is written as its 8 bytes in
+  hexadecimal and a String with every character outside printable ASCII
+  escaped, so equal files mean bit-identical results and identical error
+  numbers, sources and texts.
+- **Timing.** The large case is timed `-Repetitions` times per side (default
+  3). The reference core can take minutes.
+- **Text comparison.** Pairs of identifiers (case, accents, full-width
+  letters, punctuation, ligatures, kana, dotted letters) are compared by
+  `StrComp` in text mode and by a text-mode dictionary. The outcome can
+  depend on the Windows locale, which the summary records.
+- **Summary.** Everything goes into
+  `test-results/bacva-lookups-<before7>-<after7>/`, with `summary.txt`:
+  the verdict, the first differing line, both timings, the text-comparison
+  differences, the Windows locale and the Excel build.
+
+Exit code: 0 when the results are identical and the text comparisons agree;
+1 when the results differ; 2 when the results are identical but a pair
+compares differently; 3 when the run did not finish. A case whose outcome
+depends on the comparison (for example `CP_HYPHEN`) shows a difference as
+exit code 1. The script needs Excel and cannot run in CI.
