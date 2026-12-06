@@ -74,6 +74,12 @@ workbook. The #180 entry adds the unvalidated prototype port for v0.2.0.
 
 ### Changed
 
+- `CORE_BACVA.Calculate` finds and checks identifiers with one text-mode
+  dictionary per table instead of scanning rows, so its cost no longer grows
+  with the product of the table sizes. Results and error messages are meant
+  to stay the same; `tools/Compare-KCVA-BACVALookups.ps1` checks that in Excel
+  against the previous core (#223).
+
 - `Repository integrity` runs on pull requests to any base, stacked ones
   included, and on pushes only to `main` and `release/**`; the workflow
   checker fails if those filters drift (#205).

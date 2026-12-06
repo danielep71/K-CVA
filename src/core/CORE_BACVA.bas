@@ -8,9 +8,11 @@ Option Private Module
 ' RETURNS: Array(counterparty detail, netting detail, hedge detail, index detail,
 ' unhedged capital, hedged component before DS, final capital, index offset).
 ' ERROR POLICY: Invalid inputs raise ERR_INPUT; no partial result is returned.
-' DEPENDENCIES: VBA only. STATE OWNERSHIP: Local variables only.
+' DEPENDENCIES: VBA; a late-bound Scripting.Dictionary for identifier lookups.
+' STATE OWNERSHIP: Local variables only.
 ' REFERENCE: CRR 26.06.2026, Article 384(1)-(3), printed pp.611-615.
-' UPDATED: 2026-11-08. Prototype, not a certified regulatory implementation.
+' UPDATED: 2026-11-29 (identifier lookups, #223). Prototype, not a certified
+' regulatory implementation.
 Private Const ERR_INPUT As Long = vbObjectError + 2048
 Private Const ALPHA As Double = 1.4
 Private Const RHO As Double = 0.5
@@ -50,7 +52,8 @@ Private Sub Reject(ByVal Message As String)
     Err.Raise ERR_INPUT, "CORE_BACVA", Message
 End Sub
 
-Private Function CountRows(ByVal Data As Variant) As Long
+Private Function CountRows(ByRef Data As Variant) As Long
+    ' ByRef avoids copying the table on every call; Data is only read.
     If IsEmpty(Data) Then Exit Function
     If Not IsArray(Data) Then Reject "Expected a table array."
     CountRows = UBound(Data, 1)
@@ -74,38 +77,40 @@ Private Function Text(ByVal Value As Variant) As String
     If Len(Text) = 0 Then Reject "Blank text or identifier."
 End Function
 
-Private Function FindID(ByVal Data As Variant, ByVal ID As String) As Long
-    Dim i As Long
-    For i = 1 To CountRows(Data)
-        If StrComp(Text(Data(i, 1)), ID, vbTextCompare) = 0 Then
-            FindID = i
-            Exit Function
-        End If
-    Next i
-    Reject "Unknown identifier: " & ID
+Private Function FindID(ByVal Index As Object, ByVal ID As String) As Long
+    ' Index maps each identifier of a table to its row; see IndexIDs.
+    If Not Index.Exists(ID) Then Reject "Unknown identifier: " & ID
+    FindID = Index.Item(ID)
 End Function
 
-Private Sub UniqueIDs(ByVal Data As Variant)
-    Dim i As Long, j As Long, ID As String
+Private Function IndexIDs(ByRef Data As Variant) As Object
+    ' Checks the identifiers in column 1 in row order, rejecting a blank or a
+    ' duplicate at the first row where it occurs, and maps each one to its row.
+    ' Keys compare in text mode (vbTextCompare), the mode of the StrComp scan it
+    ' replaces (#223). ByRef avoids copying the table; Data is only read.
+    Dim i As Long, ID As String, Index As Object
+    Set Index = CreateObject("Scripting.Dictionary")
+    Index.CompareMode = vbTextCompare
     For i = 1 To CountRows(Data)
         ID = Text(Data(i, 1))
-        For j = 1 To i - 1
-            If StrComp(ID, Text(Data(j, 1)), vbTextCompare) = 0 Then Reject "Duplicate identifier: " & ID
-        Next j
+        If Index.Exists(ID) Then Reject "Duplicate identifier: " & ID
+        Index.Add ID, i
     Next i
-End Sub
+    Set IndexIDs = Index
+End Function
 
 Public Function Calculate(ByVal CP As Variant, ByVal NS As Variant, ByVal SN As Variant, ByVal IX As Variant, ByVal IC As Variant) As Variant
     Dim NC As Long, NN As Long, NH As Long, NI As Long
-    Dim i As Long, j As Long, k As Long, M As Double, N As Double, DF As Double
+    Dim i As Long, j As Long, M As Double, N As Double, DF As Double
     Dim RW As Double, Corr As Double, H As Double, Weight As Double, WeightSum As Double
     Dim SumS As Double, SumS2 As Double, SumD As Double, SumD2 As Double
     Dim SumHMA As Double, IH As Double, KU As Double, KH As Double, Total As Double
     Dim COut() As Variant, NOut() As Variant, HOut As Variant, IOut As Variant
     Dim Seen() As Long, Relation As String, Residual As Double
+    Dim CPIndex As Object, IXIndex As Object, Pairs As Object, Constituents As Object, IndexID As String
     NC = CountRows(CP): NN = CountRows(NS): NH = CountRows(SN): NI = CountRows(IX)
     If NC = 0 Or NN = 0 Then Reject "At least one counterparty and netting set are required."
-    UniqueIDs CP: UniqueIDs NS: UniqueIDs SN: UniqueIDs IX
+    Set CPIndex = IndexIDs(CP): IndexIDs NS: IndexIDs SN: Set IXIndex = IndexIDs(IX)
     ReDim COut(1 To NC, 1 To 7)
     ReDim NOut(1 To NN, 1 To 7)
     ReDim Seen(1 To NC)
@@ -118,7 +123,7 @@ Public Function Calculate(ByVal CP As Variant, ByVal NS As Variant, ByVal SN As 
         COut(i, 4) = 0#: COut(i, 5) = 0#: COut(i, 6) = 0#: COut(i, 7) = 0#
     Next i
     For i = 1 To NN
-        j = FindID(CP, Text(NS(i, 2)))
+        j = FindID(CPIndex, Text(NS(i, 2)))
         Seen(j) = Seen(j) + 1
         N = Number(NS(i, 3), "EAD", True)
         M = Number(NS(i, 4), "Netting-set maturity", False)
@@ -138,7 +143,7 @@ Public Function Calculate(ByVal CP As Variant, ByVal NS As Variant, ByVal SN As 
         If Seen(i) = 0 Then Reject "Counterparty without a netting set."
     Next i
     For i = 1 To NH
-        j = FindID(CP, Text(SN(i, 2)))
+        j = FindID(CPIndex, Text(SN(i, 2)))
         RW = RiskWeight(Text(SN(i, 3)), Text(SN(i, 4)))
         M = Number(SN(i, 5), "Single-name maturity", False)
         N = Number(SN(i, 6), "Single-name notional", False)
@@ -158,15 +163,25 @@ Public Function Calculate(ByVal CP As Variant, ByVal NS As Variant, ByVal SN As 
         HOut(i, 6) = Corr * H: HOut(i, 7) = (1 - Corr * Corr) * H * H
     Next i
     ' Validate all constituents, including orphan rows, before aggregation.
+    ' Pairs maps each index identifier to the constituent names seen for it, so
+    ' a repeated (index, constituent) pair is found without rescanning rows.
+    Set Pairs = CreateObject("Scripting.Dictionary")
+    Pairs.CompareMode = vbTextCompare
     For i = 1 To CountRows(IC)
-        j = FindID(IX, Text(IC(i, 1)))
+        IndexID = Text(IC(i, 1))
+        j = FindID(IXIndex, IndexID)
         RW = RiskWeight(Text(IC(i, 3)), Text(IC(i, 4)))
         Weight = Number(IC(i, 5), "Constituent weight", False)
         If Weight > 1 Then Reject "Constituent weight exceeds 1."
-        For k = 1 To i - 1
-            If StrComp(Text(IC(k, 1)), Text(IC(i, 1)), vbTextCompare) = 0 And StrComp(Text(IC(k, 2)), Text(IC(i, 2)), vbTextCompare) = 0 Then Reject "Duplicate index constituent."
-        Next k
         Relation = Text(IC(i, 2))
+        If Not Pairs.Exists(IndexID) Then
+            Set Constituents = CreateObject("Scripting.Dictionary")
+            Constituents.CompareMode = vbTextCompare
+            Pairs.Add IndexID, Constituents
+        End If
+        Set Constituents = Pairs.Item(IndexID)
+        If Constituents.Exists(Relation) Then Reject "Duplicate index constituent."
+        Constituents.Add Relation, i
     Next i
     For i = 1 To NI
         M = Number(IX(i, 2), "Index maturity", False)
