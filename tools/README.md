@@ -28,6 +28,11 @@ in CI.
 Compare-KCVA-BACVALookups.ps1 runs CORE_BACVA.Calculate at two commits in
 Excel and compares their results, errors and timing for #223
 (tests/README.md, Identifier lookups); it also needs a Windows host.
+Build-CVA.ps1, started by Build-CVA.cmd, builds the prototype workbook from
+the components that vba-projects.json lists and records every step beside it
+(docs/prototype/PORTING.md, Running and acceptance limits); it needs a
+Windows host with Excel. check_build_evidence.py checks that record against
+the commit without Excel, with fixtures in test_check_build_evidence.py.
 check_links.py checks relative Markdown links and their anchors by GitHub's
 slug rule; check_external_links.py, run weekly by the External links
 workflow, reports broken http(s) links; both have fixtures in
