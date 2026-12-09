@@ -74,6 +74,15 @@ workbook. The #180 entry adds the unvalidated prototype port for v0.2.0.
 
 ### Changed
 
+- `tools\Build-CVA.cmd` builds the prototype workbook only from a clean
+  checkout, to `build/K-CVA_Prototype-<sha7>.xlsm` or a chosen `.xlsm`, and
+  never replaces a file. It compiles the project, checks the README buttons
+  and records every step, with the source commit, the file hashes and the
+  Excel host, in a `.build.txt` beside the workbook, even when the build
+  fails; `tools/check_build_evidence.py` checks that record against the
+  commit. The prototype's smoke checks are recorded apart from the build
+  steps and certify nothing (#181).
+
 - `CORE_BACVA.Calculate` finds and checks identifiers with one text-mode
   dictionary per table instead of scanning rows, so its cost no longer grows
   with the product of the table sizes. Results and error messages are meant

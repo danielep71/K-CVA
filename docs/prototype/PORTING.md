@@ -71,10 +71,13 @@ original assertions, constants and expected values are retained without repair.
 ## Running and acceptance limits
 
 On Windows desktop Excel follow [START-HERE.txt](START-HERE.txt) and run
-`tools\Build-CVA.cmd` from the checkout. Output is
-`build/K-CVA_Prototype.xlsm` and `build/Excel-build-evidence.txt`.
-The builder retains the original numerical smoke assertions. A successful
-operational build would not constitute numerical acceptance for v0.2.0.
+`tools\Build-CVA.cmd` from a clean checkout. Output is
+`build/K-CVA_Prototype-<sha7>.xlsm` and its record
+`build/K-CVA_Prototype-<sha7>.build.txt`, which
+`python tools/check_build_evidence.py` checks against the commit.
+The builder retains the original numerical smoke assertions and records them
+apart from the build steps. A successful operational build would not
+constitute numerical acceptance for v0.2.0.
 The macro-free template still contains its original package instructions;
 use the repository instructions linked here for relocated paths.
 
@@ -91,4 +94,5 @@ longer matches its ported hash there.
 
 | Issue | File | Change |
 | --- | --- | --- |
+| #181 | `tools/Build-CVA.ps1`, `tools/Build-CVA.cmd` | Builds only from a clean checkout, from the components that `tools/vba-projects.json` lists, to an explicit `.xlsm` destination that is never replaced; replaces the code of ThisWorkbook, compiles, checks the README buttons, records every step with the source commit and file hashes in a `.build.txt` record, and removes a partial workbook. No formula changes |
 | #223 | `src/core/CORE_BACVA.bas` | Identifier lookups and duplicate checks use one text-mode `Scripting.Dictionary` per table instead of row-by-row scans; tables are passed `ByRef`. No formula, result or error message changes; see [identifier lookups](../../tests/README.md#identifier-lookups) for the evidence |
