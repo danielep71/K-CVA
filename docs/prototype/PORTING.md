@@ -82,3 +82,13 @@ Native Excel, VBA compilation/execution, COM execution and UI/event behavior
 were not run in this Linux environment. The earlier setup harness evidence
 does not cover these newly ported modules. See [validation notes](VALIDATION.md)
 for the original pending host checks. Final check results belong in the task PR.
+
+## Changes after intake
+
+The table above and [PORT_MANIFEST.json](PORT_MANIFEST.json) record the intake
+port. They are not updated by later changes, so a file changed since then no
+longer matches its ported hash there.
+
+| Issue | File | Change |
+| --- | --- | --- |
+| #223 | `src/core/CORE_BACVA.bas` | Identifier lookups and duplicate checks use one text-mode `Scripting.Dictionary` per table instead of row-by-row scans; tables are passed `ByRef`. No formula, result or error message changes; see [identifier lookups](../../tests/README.md#identifier-lookups) for the evidence |
