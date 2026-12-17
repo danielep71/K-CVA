@@ -5,10 +5,15 @@ K-CVA - Excel/VBA prototype - 8 November 2026
    Macro Settings > Trust access to the VBA project object model.
    This is needed only to import the supplied source. The build script does
    not change Excel security settings. Follow your organisation's policy.
-3. Close the template if open. Run tools\Build-CVA.cmd.
-   The script creates build/K-CVA_Prototype.xlsm, runs 22 VBA regression cases and
-   the sample portfolio, then saves it only if these checks pass.
-4. Open build/K-CVA_Prototype.xlsm and use the buttons on README.
+3. Close the template if open. Commit or discard local changes, then run
+   tools\Build-CVA.cmd. The script creates build/K-CVA_Prototype-<sha7>.xlsm,
+   where <sha7> is the commit, from the modules listed in tools/vba-projects.json.
+   It compiles the project, checks the README buttons, runs 22 VBA regression
+   cases and the sample portfolio, and keeps the workbook only if every step
+   passes. It never replaces an existing file. Either way it writes
+   build/K-CVA_Prototype-<sha7>.build.txt, which records each step; check it with
+   python tools/check_build_evidence.py build/K-CVA_Prototype-<sha7>.build.txt
+4. Open build/K-CVA_Prototype-<sha7>.xlsm and use the buttons on README.
    Enable macros only after reviewing this package. You can turn off VBA
    project access after the build; ordinary calculation does not require it.
 
