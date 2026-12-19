@@ -111,12 +111,20 @@ unique identifier, and every documented record is written.
 
 ## Identifier lookups
 
-#223 changed how `CORE_BACVA.Calculate` finds and checks identifiers: one
-text-mode `Scripting.Dictionary` per table instead of a row-by-row scan,
-and tables passed `ByRef`. No formula changed, so the results and the
-errors must stay exactly the same. `TEST_BACVALookups` records the evidence,
-and `tools/Compare-KCVA-BACVALookups.ps1` runs it on a Windows host with
-Excel against the core of two commits:
+#223 changed how `CORE_BACVA.Calculate` finds and checks identifiers. Each
+table is sorted once with `StrComp` in text mode and searched by bisection,
+instead of being scanned row by row, and tables are passed `ByRef`. No
+formula changed, so the results and the errors must stay exactly the same.
+
+A first version used one text-mode `Scripting.Dictionary` per table. Its run
+on 2026-12-19 (Excel 16.0.20527.20194, locale it-IT) found that the dictionary
+tells apart identifiers that `StrComp` in text mode equates: full-width
+letters, a soft hyphen, the ligature fi and hiragana against katakana.
+Sorting with `StrComp` keeps the old equality by construction.
+
+`TEST_BACVALookups` records the evidence, and
+`tools/Compare-KCVA-BACVALookups.ps1` runs it on a Windows host with Excel
+against the core of two commits:
 
 ```text
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\Compare-KCVA-BACVALookups.ps1 -Before <commit>
@@ -135,17 +143,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Compare-KCVA-BACVALook
   numbers, sources and texts.
 - **Timing.** The large case is timed `-Repetitions` times per side (default
   3). The reference core can take minutes.
-- **Text comparison.** Pairs of identifiers (case, accents, full-width
-  letters, punctuation, ligatures, kana, dotted letters) are compared by
-  `StrComp` in text mode and by a text-mode dictionary. The outcome can
-  depend on the Windows locale, which the summary records.
+- **Characters StrComp equates.** Among the identifier cases are references
+  and duplicates that differ only by full-width letters, a soft hyphen, a
+  ligature or kana. `StrComp` in text mode follows the Windows locale, which
+  the summary records.
 - **Summary.** Everything goes into
   `test-results/bacva-lookups-<before7>-<after7>/`, with `summary.txt`:
-  the verdict, the first differing line, both timings, the text-comparison
-  differences, the Windows locale and the Excel build.
+  the verdict, the first differing line, both timings, the Windows locale
+  and the Excel build.
 
-Exit code: 0 when the results are identical and the text comparisons agree;
-1 when the results differ; 2 when the results are identical but a pair
-compares differently; 3 when the run did not finish. A case whose outcome
-depends on the comparison (for example `CP_HYPHEN`) shows a difference as
-exit code 1. The script needs Excel and cannot run in CI.
+Exit code: 0 when the results are identical; 1 when they differ; 3 when the
+run did not finish. The script needs Excel and cannot run in CI.
