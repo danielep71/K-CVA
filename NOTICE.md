@@ -296,3 +296,13 @@ Its MPL-2.0 notice, K-SFTs template-style attribution and inspected K-SACCR
 revision are retained in [prototype provenance](docs/prototype/NOTICE.md).
 See the [mapping and hashes](docs/prototype/PORTING.md). No K-SACCR formulas
 or validation evidence were inherited.
+
+## Workbook build (#181)
+
+`tools/Build-CVA.ps1` keeps the builder of the prototype intake and follows
+K-SACCR's source-first build conventions, read at
+`753ff5c1e641ee201de3c64d6ef098e3fa5b8361`: a manifest of each workbook's
+components (`tools/vba-projects.json`), the template saved at an explicit
+destination, and document-module code replaced rather than imported. No
+K-SACCR code was copied. Its COM helpers come from this repository's
+`tools/Record-KCVA-ExcelRun.ps1`.

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "description": "VBA project configurations of the workbooks built from source. tools/Build-CVA.ps1 builds the prototype configuration and tools/check_build_evidence.py checks its record against the commit. Paths are relative to the repository root; standard modules are imported in the listed order.",
+  "configurations": {
+    "prototype": {
+      "description": "The ported prototype workbook: the template, the core, the facade, the Excel adapter, ThisWorkbook and the prototype suite that its Run tests button calls.",
+      "template": "src/workbook/CVA_Template.xlsx",
+      "modules": [
+        "src/core/CORE_BACVA.bas",
+        "src/modules/CVA_Functions.bas",
+        "src/workbook/M_Main.bas",
+        "tests/modules/TEST_Prototype.bas"
+      ],
+      "document_modules": [
+        "src/workbook/ThisWorkbook.cls"
+      ],
+      "buttons": {
+        "sheet": "README",
+        "name_prefix": "CVA_Button_",
+        "macros": [
+          "RunCVA",
+          "ValidateInputs",
+          "ClearOutputs",
+          "RunPrototypeTests"
+        ]
+      }
+    }
+  }
+}
