@@ -22,7 +22,9 @@ A packaged VBA test or a static check is not evidence that VBA execution passed.
 The template therefore starts with blank outputs and all 22 cases NOT RUN.
 
 The Windows builder executes the actual tests and demo and refuses a successful
-build if any case fails. It writes build/Excel-build-evidence.txt only after success.
+build if any case fails. Since #181 it records every step, a failed one included,
+in build/K-CVA_Prototype-<sha7>.build.txt, which tools/check_build_evidence.py
+checks against the commit.
 It does not change macro security or run a parallel Python calculation engine.
 
 Manual Excel checks after a successful build:
