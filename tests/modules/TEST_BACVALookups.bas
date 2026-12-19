@@ -6,18 +6,18 @@ Attribute VB_Name = "TEST_BACVALookups"
 '   Evidence for #223, which changed how CORE_BACVA.Calculate looks up and
 '   checks identifiers. The same inputs, run through the core before and
 '   after the change, must give the same results and the same errors; this
-'   module records both exactly, times a large generated case, and compares
-'   the text keys of Scripting.Dictionary with StrComp in text mode.
+'   module records both exactly and times a large generated case. Its cases
+'   include identifiers that StrComp in text mode equates although their
+'   characters differ, which a Scripting.Dictionary did not (#223).
 '
 ' PUBLIC SURFACE
 '   SaveLookupEvidence records the results and the timing of the core it is
-'   built with. SaveTextCompareEvidence records the comparison of the two
-'   text comparisons. tools/Compare-KCVA-BACVALookups.ps1 calls both.
-'   Option Private Module keeps them out of the workbook's external surface.
+'   built with; tools/Compare-KCVA-BACVALookups.ps1 calls it for each core.
+'   Option Private Module keeps it out of the workbook's external surface.
 '
 ' DEPENDENCIES
-'   CORE_BACVA.Calculate; VBA file output; a late-bound Scripting.Dictionary.
-'   Nothing else, so that a workbook holding only CORE_BACVA and this module
+'   CORE_BACVA.Calculate and VBA file output. Nothing else, so that a
+'   workbook holding only CORE_BACVA and this module
 '   can run it against the core of an earlier commit.
 '
 ' STATE OWNERSHIP
@@ -40,7 +40,7 @@ Attribute VB_Name = "TEST_BACVALookups"
 '   tools\Compare-KCVA-BACVALookups.ps1 -Before <commit> (tests/README.md).
 '
 ' UPDATED
-'   2026-11-29
+'   2026-12-19
 '
 ' AUTHOR
 '   Daniele Penza
@@ -182,73 +182,6 @@ FileFailed:
 End Sub
 
 
-Public Sub SaveTextCompareEvidence( _
-    ByVal Folder As String)
-'
-'==============================================================================
-'                            SaveTextCompareEvidence
-'------------------------------------------------------------------------------
-' PURPOSE
-'   For each pair of identifiers, record whether StrComp in text mode finds
-'   them equal and whether a text-mode Scripting.Dictionary does, in
-'   bacva-textcompare.txt, and count the pairs where the two differ.
-'
-' INPUTS
-'   Folder: an existing folder, without a trailing backslash.
-'
-' ERROR POLICY
-'   A file error propagates after the file is closed.
-'
-' UPDATED
-'   2026-11-29
-'==============================================================================
-'
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Dim FileNumber     As Integer    'Handle of the open file
-    Dim Pairs          As Variant    'Array of two-element arrays
-    Dim Pair           As Variant    'One pair of identifiers
-    Dim Keys           As Object     'Text-mode dictionary holding the first one
-    Dim ByStrComp      As Boolean    'StrComp finds the two equal
-    Dim ByDictionary   As Boolean    'The dictionary finds the two equal
-    Dim Differences    As Long       'Pairs where the two disagree
-
-'------------------------------------------------------------------------------
-' COMPARE AND RECORD
-'------------------------------------------------------------------------------
-    'Compare each pair both ways and write one line per pair
-        Pairs = TextComparePairs()
-        FileNumber = FreeFile
-        Open Folder & "\bacva-textcompare.txt" For Output As #FileNumber
-        On Error GoTo FileFailed
-        For Each Pair In Pairs
-            ByStrComp = (StrComp(Pair(0), Pair(1), vbTextCompare) = 0)
-            Set Keys = CreateObject("Scripting.Dictionary")
-            Keys.CompareMode = vbTextCompare
-            Keys.Add Pair(0), True
-            ByDictionary = Keys.Exists(Pair(1))
-            If ByStrComp <> ByDictionary Then Differences = Differences + 1
-            Print #FileNumber, IIf(ByStrComp = ByDictionary, "AGREE", "DIFFER") & _
-                "; strcomp_equal=" & IIf(ByStrComp, "yes", "no") & "; dictionary_equal=" & _
-                IIf(ByDictionary, "yes", "no") & "; a=" & Escaped(CStr(Pair(0))) & "; b=" & _
-                Escaped(CStr(Pair(1)))
-        Next Pair
-        Print #FileNumber, "differences=" & CStr(Differences)
-        Close #FileNumber
-        Set Keys = Nothing
-        Exit Sub
-
-'------------------------------------------------------------------------------
-' HANDLE A FILE ERROR
-'------------------------------------------------------------------------------
-FileFailed:
-        CloseAndRaise FileNumber
-
-End Sub
-
-
 '
 '------------------------------------------------------------------------------
 '
@@ -267,10 +200,11 @@ Private Sub RecordSmallCases( _
 '   Record the inputs of TEST_Prototype.RunPrototypeTests (PROTOTYPE_<row>,
 '   the TestCatalogue row) and the identifier cases of #223: case and space
 '   differences, duplicates in the first and last row, the first of several
-'   errors, unknown references and repeated index constituents.
+'   errors, unknown references, repeated index constituents, and characters
+'   that StrComp in text mode equates although they differ.
 '
 ' UPDATED
-'   2026-11-29
+'   2026-12-19
 '==============================================================================
 '
 
@@ -450,6 +384,27 @@ Private Sub RecordSmallCases( _
         Bad = NS
         Bad(1, 2) = ChrW$(&HFF22) & ChrW$(&HFF21) & ChrW$(&HFF2E) & ChrW$(&HFF2B)
         RecordCase FileNumber, "NS_REFERENCE_FULL_WIDTH", CP, Bad, None, None, None
+    'Characters that StrComp in text mode ignores or equates: a soft hyphen in a
+    'reference, then full-width letters, a ligature and kana in duplicates, and
+    'full-width letters in an index reference and in a constituent pair
+        Bad = NS
+        Bad(1, 2) = "BA" & ChrW$(&HAD) & "NK"
+        RecordCase FileNumber, "NS_REFERENCE_SOFT_HYPHEN", CP, Bad, None, None, None
+        RecordCase FileNumber, "CP_DUPLICATE_FULL_WIDTH", Rows(Array("BANK", "Bank A", "FIN", "CQS1_3"), _
+            Array(ChrW$(&HFF22) & ChrW$(&HFF21) & ChrW$(&HFF2E) & ChrW$(&HFF2B), "Bank B", "FIN", "CQS1_3")), _
+            NS, None, None, None
+        RecordCase FileNumber, "CP_DUPLICATE_LIGATURE", Rows(Array("FINCO", "Finco A", "FIN", "CQS1_3"), _
+            Array(ChrW$(&HFB01) & "nco", "Finco B", "FIN", "CQS1_3")), _
+            Rows(Array("NS1", "FINCO", 10000000#, 3#, "N", "Y")), None, None, None
+        RecordCase FileNumber, "CP_DUPLICATE_KANA", Rows(Array(ChrW$(&H3042), "Kana A", "FIN", "CQS1_3"), _
+            Array(ChrW$(&H30A2), "Kana B", "FIN", "CQS1_3")), _
+            Rows(Array("NS1", ChrW$(&H3042), 10000000#, 3#, "N", "Y")), None, None, None
+        Bad = IC
+        Bad(1, 1) = ChrW$(&HFF29) & ChrW$(&HFF24) & ChrW$(&HFF38) & "1"
+        RecordCase FileNumber, "IC_REFERENCE_FULL_WIDTH", CP, NS, None, IX, Bad
+        Bad = IC
+        Bad(2, 2) = "NAME" & ChrW$(&HFF11)
+        RecordCase FileNumber, "IC_DUPLICATE_PAIR_FULL_WIDTH", CP, NS, None, IX, Bad
 
 End Sub
 
@@ -565,45 +520,6 @@ Private Sub BuildLargeCase( _
         Next Row
 
 End Sub
-
-
-Private Function TextComparePairs() As Variant
-'
-'==============================================================================
-'                               TextComparePairs
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Return the identifier pairs of SaveTextCompareEvidence: case, accents,
-'   full-width letters, punctuation, ligatures, kana and dotted letters.
-'   Characters outside ASCII are built with ChrW$, so the source stays ASCII.
-'
-' UPDATED
-'   2026-11-29
-'==============================================================================
-'
-
-'------------------------------------------------------------------------------
-' RETURN VALUE
-'------------------------------------------------------------------------------
-    'One two-element array per pair
-        TextComparePairs = Array( _
-            Array("BANK", "bank"), _
-            Array("CAF" & ChrW$(201), "caf" & ChrW$(233)), _
-            Array("CAFE", "CAF" & ChrW$(201)), _
-            Array("BANK", ChrW$(&HFF22) & ChrW$(&HFF21) & ChrW$(&HFF2E) & ChrW$(&HFF2B)), _
-            Array("CO-OP", "COOP"), _
-            Array("O'BRIEN", "OBRIEN"), _
-            Array("A" & ChrW$(&HAD) & "B", "AB"), _
-            Array("A B", "AB"), _
-            Array("STRASSE", "STRA" & ChrW$(223) & "E"), _
-            Array(ChrW$(198), "AE"), _
-            Array(ChrW$(&HFB01), "fi"), _
-            Array("I", ChrW$(&H131)), _
-            Array(ChrW$(&H130), "i"), _
-            Array(ChrW$(&H3042), ChrW$(&H30A2)), _
-            Array("NS1", "NS01"))
-
-End Function
 
 
 '

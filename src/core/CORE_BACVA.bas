@@ -8,10 +8,9 @@ Option Private Module
 ' RETURNS: Array(counterparty detail, netting detail, hedge detail, index detail,
 ' unhedged capital, hedged component before DS, final capital, index offset).
 ' ERROR POLICY: Invalid inputs raise ERR_INPUT; no partial result is returned.
-' DEPENDENCIES: VBA; a late-bound Scripting.Dictionary for identifier lookups.
-' STATE OWNERSHIP: Local variables only.
+' DEPENDENCIES: VBA only. STATE OWNERSHIP: Local variables only.
 ' REFERENCE: CRR 26.06.2026, Article 384(1)-(3), printed pp.611-615.
-' UPDATED: 2026-11-29 (identifier lookups, #223). Prototype, not a certified
+' UPDATED: 2026-12-19 (identifier lookups, #223). Prototype, not a certified
 ' regulatory implementation.
 Private Const ERR_INPUT As Long = vbObjectError + 2048
 Private Const ALPHA As Double = 1.4
@@ -77,26 +76,119 @@ Private Function Text(ByVal Value As Variant) As String
     If Len(Text) = 0 Then Reject "Blank text or identifier."
 End Function
 
-Private Function FindID(ByVal Index As Object, ByVal ID As String) As Long
-    ' Index maps each identifier of a table to its row; see IndexIDs.
-    If Not Index.Exists(ID) Then Reject "Unknown identifier: " & ID
-    FindID = Index.Item(ID)
+Private Function TextValid(ByRef Value As Variant) As Boolean
+    ' True where Text returns without raising: a string that is not blank.
+    If IsError(Value) Or IsNull(Value) Or IsEmpty(Value) Then Exit Function
+    If VarType(Value) <> vbString Then Exit Function
+    TextValid = (Len(Trim$(CStr(Value))) > 0)
 End Function
 
-Private Function IndexIDs(ByRef Data As Variant) As Object
-    ' Checks the identifiers in column 1 in row order, rejecting a blank or a
-    ' duplicate at the first row where it occurs, and maps each one to its row.
-    ' Keys compare in text mode (vbTextCompare), the mode of the StrComp scan it
-    ' replaces (#223). ByRef avoids copying the table; Data is only read.
-    Dim i As Long, ID As String, Index As Object
-    Set Index = CreateObject("Scripting.Dictionary")
-    Index.CompareMode = vbTextCompare
-    For i = 1 To CountRows(Data)
-        ID = Text(Data(i, 1))
-        If Index.Exists(ID) Then Reject "Duplicate identifier: " & ID
-        Index.Add ID, i
+Private Function CompareKeys(ByRef Keys1() As String, ByRef Keys2() As String, ByVal UseKeys2 As Boolean, _
+    ByVal A As Long, ByVal B As Long) As Long
+    ' StrComp text order of rows A and B: by Keys1, then by Keys2 when UseKeys2.
+    CompareKeys = StrComp(Keys1(A), Keys1(B), vbTextCompare)
+    If CompareKeys = 0 And UseKeys2 Then CompareKeys = StrComp(Keys2(A), Keys2(B), vbTextCompare)
+End Function
+
+Private Sub SortRows(ByRef Order() As Long, ByVal Count As Long, ByRef Keys1() As String, _
+    ByRef Keys2() As String, ByVal UseKeys2 As Boolean)
+    ' Stable bottom-up merge sort of Order(1 To Count) in StrComp text order:
+    ' rows that StrComp finds equal end up next to each other, in row order.
+    Dim Work() As Long, Width As Long, Low As Long, Middle As Long, High As Long
+    Dim i As Long, j As Long, k As Long, TakeLow As Boolean
+    If Count < 2 Then Exit Sub
+    ReDim Work(1 To Count)
+    Width = 1
+    Do While Width < Count
+        Low = 1
+        Do While Low <= Count
+            Middle = Low + Width - 1
+            If Middle > Count Then Middle = Count
+            High = Low + 2 * Width - 1
+            If High > Count Then High = Count
+            i = Low
+            j = Middle + 1
+            For k = Low To High
+                If j > High Then
+                    TakeLow = True
+                ElseIf i > Middle Then
+                    TakeLow = False
+                Else
+                    TakeLow = (CompareKeys(Keys1, Keys2, UseKeys2, Order(i), Order(j)) <= 0)
+                End If
+                If TakeLow Then
+                    Work(k) = Order(i)
+                    i = i + 1
+                Else
+                    Work(k) = Order(j)
+                    j = j + 1
+                End If
+            Next k
+            Low = Low + 2 * Width
+        Loop
+        For k = 1 To Count
+            Order(k) = Work(k)
+        Next k
+        Width = Width * 2
+    Loop
+End Sub
+
+Private Sub IndexIDs(ByRef Data As Variant, ByRef Keys() As String, ByRef Order() As Long)
+    ' Checks the identifiers in column 1 as the prototype's row-by-row scan did:
+    ' the first row, in row order, that is blank or not text, or that StrComp
+    ' (text mode) finds equal to an earlier row, raises that error. Order then
+    ' lists the rows in StrComp text order for FindID. Sorting with StrComp
+    ' keeps its equality, which a Scripting.Dictionary does not: it tells apart
+    ' full-width letters, soft hyphens, ligatures and kana that StrComp
+    ' equates (#223). Data is only read.
+    Dim Count As Long, Valid As Long, Duplicate As Long, i As Long, Unused As String
+    Count = CountRows(Data)
+    If Count = 0 Then Exit Sub
+    ReDim Keys(1 To Count)
+    ReDim Order(1 To Count)
+    Valid = Count
+    For i = 1 To Count
+        If Not TextValid(Data(i, 1)) Then
+            Valid = i - 1
+            Exit For
+        End If
+        Keys(i) = Text(Data(i, 1))
+        Order(i) = i
     Next i
-    Set IndexIDs = Index
+    ' Among the rows before the first invalid one, a duplicate is raised at the
+    ' earliest row equal to an earlier row: the later row of an adjacent pair.
+    SortRows Order, Valid, Keys, Keys, False
+    Duplicate = Valid + 1
+    For i = 2 To Valid
+        If StrComp(Keys(Order(i - 1)), Keys(Order(i)), vbTextCompare) = 0 Then
+            If Order(i) < Duplicate Then Duplicate = Order(i)
+        End If
+    Next i
+    If Duplicate <= Valid Then Reject "Duplicate identifier: " & Keys(Duplicate)
+    ' Otherwise the first invalid row raises the error Text gives for it.
+    If Valid < Count Then Unused = Text(Data(Valid + 1, 1))
+End Sub
+
+Private Function FindID(ByRef Keys() As String, ByRef Order() As Long, ByVal Count As Long, _
+    ByVal ID As String) As Long
+    ' Binary search of the rows that IndexIDs sorted. IndexIDs has rejected
+    ' identifiers that StrComp finds equal, so at most one row matches.
+    Dim Low As Long, High As Long, Middle As Long, Comparison As Long
+    Low = 1
+    High = Count
+    Do While Low <= High
+        Middle = (Low + High) \ 2
+        Comparison = StrComp(ID, Keys(Order(Middle)), vbTextCompare)
+        If Comparison = 0 Then
+            FindID = Order(Middle)
+            Exit Function
+        ElseIf Comparison < 0 Then
+            High = Middle - 1
+        Else
+            Low = Middle + 1
+        End If
+    Loop
+    Reject "Unknown identifier: " & ID
 End Function
 
 Public Function Calculate(ByVal CP As Variant, ByVal NS As Variant, ByVal SN As Variant, ByVal IX As Variant, ByVal IC As Variant) As Variant
@@ -107,10 +199,15 @@ Public Function Calculate(ByVal CP As Variant, ByVal NS As Variant, ByVal SN As 
     Dim SumHMA As Double, IH As Double, KU As Double, KH As Double, Total As Double
     Dim COut() As Variant, NOut() As Variant, HOut As Variant, IOut As Variant
     Dim Seen() As Long, Relation As String, Residual As Double
-    Dim CPIndex As Object, IXIndex As Object, Pairs As Object, Constituents As Object, IndexID As String
+    Dim CPKeys() As String, CPOrder() As Long, IXKeys() As String, IXOrder() As Long
+    Dim OtherKeys() As String, OtherOrder() As Long, NIC As Long, Valid As Long
+    Dim PairKeys1() As String, PairKeys2() As String, PairOrder() As Long, Repeated() As Boolean
     NC = CountRows(CP): NN = CountRows(NS): NH = CountRows(SN): NI = CountRows(IX)
     If NC = 0 Or NN = 0 Then Reject "At least one counterparty and netting set are required."
-    Set CPIndex = IndexIDs(CP): IndexIDs NS: IndexIDs SN: Set IXIndex = IndexIDs(IX)
+    IndexIDs CP, CPKeys, CPOrder
+    IndexIDs NS, OtherKeys, OtherOrder
+    IndexIDs SN, OtherKeys, OtherOrder
+    IndexIDs IX, IXKeys, IXOrder
     ReDim COut(1 To NC, 1 To 7)
     ReDim NOut(1 To NN, 1 To 7)
     ReDim Seen(1 To NC)
@@ -123,7 +220,7 @@ Public Function Calculate(ByVal CP As Variant, ByVal NS As Variant, ByVal SN As 
         COut(i, 4) = 0#: COut(i, 5) = 0#: COut(i, 6) = 0#: COut(i, 7) = 0#
     Next i
     For i = 1 To NN
-        j = FindID(CPIndex, Text(NS(i, 2)))
+        j = FindID(CPKeys, CPOrder, NC, Text(NS(i, 2)))
         Seen(j) = Seen(j) + 1
         N = Number(NS(i, 3), "EAD", True)
         M = Number(NS(i, 4), "Netting-set maturity", False)
@@ -143,7 +240,7 @@ Public Function Calculate(ByVal CP As Variant, ByVal NS As Variant, ByVal SN As 
         If Seen(i) = 0 Then Reject "Counterparty without a netting set."
     Next i
     For i = 1 To NH
-        j = FindID(CPIndex, Text(SN(i, 2)))
+        j = FindID(CPKeys, CPOrder, NC, Text(SN(i, 2)))
         RW = RiskWeight(Text(SN(i, 3)), Text(SN(i, 4)))
         M = Number(SN(i, 5), "Single-name maturity", False)
         N = Number(SN(i, 6), "Single-name notional", False)
@@ -162,26 +259,38 @@ Public Function Calculate(ByVal CP As Variant, ByVal NS As Variant, ByVal SN As 
         HOut(i, 3) = RW: HOut(i, 4) = Corr: HOut(i, 5) = DF
         HOut(i, 6) = Corr * H: HOut(i, 7) = (1 - Corr * Corr) * H * H
     Next i
+    ' Mark each constituent row whose (index, name) pair StrComp finds equal to
+    ' an earlier row's, as the prototype's pairwise check did. Rows with a cell
+    ' that Text rejects are left out: the loop below raises there first.
+    NIC = CountRows(IC)
+    If NIC > 0 Then
+        ReDim PairKeys1(1 To NIC)
+        ReDim PairKeys2(1 To NIC)
+        ReDim PairOrder(1 To NIC)
+        ReDim Repeated(1 To NIC)
+        For i = 1 To NIC
+            If TextValid(IC(i, 1)) And TextValid(IC(i, 2)) Then
+                PairKeys1(i) = Text(IC(i, 1))
+                PairKeys2(i) = Text(IC(i, 2))
+                Valid = Valid + 1
+                PairOrder(Valid) = i
+            End If
+        Next i
+        SortRows PairOrder, Valid, PairKeys1, PairKeys2, True
+        For i = 2 To Valid
+            If CompareKeys(PairKeys1, PairKeys2, True, PairOrder(i - 1), PairOrder(i)) = 0 Then
+                Repeated(PairOrder(i)) = True
+            End If
+        Next i
+    End If
     ' Validate all constituents, including orphan rows, before aggregation.
-    ' Pairs maps each index identifier to the constituent names seen for it, so
-    ' a repeated (index, constituent) pair is found without rescanning rows.
-    Set Pairs = CreateObject("Scripting.Dictionary")
-    Pairs.CompareMode = vbTextCompare
-    For i = 1 To CountRows(IC)
-        IndexID = Text(IC(i, 1))
-        j = FindID(IXIndex, IndexID)
+    For i = 1 To NIC
+        j = FindID(IXKeys, IXOrder, NI, Text(IC(i, 1)))
         RW = RiskWeight(Text(IC(i, 3)), Text(IC(i, 4)))
         Weight = Number(IC(i, 5), "Constituent weight", False)
         If Weight > 1 Then Reject "Constituent weight exceeds 1."
         Relation = Text(IC(i, 2))
-        If Not Pairs.Exists(IndexID) Then
-            Set Constituents = CreateObject("Scripting.Dictionary")
-            Constituents.CompareMode = vbTextCompare
-            Pairs.Add IndexID, Constituents
-        End If
-        Set Constituents = Pairs.Item(IndexID)
-        If Constituents.Exists(Relation) Then Reject "Duplicate index constituent."
-        Constituents.Add Relation, i
+        If Repeated(i) Then Reject "Duplicate index constituent."
     Next i
     For i = 1 To NI
         M = Number(IX(i, 2), "Index maturity", False)
