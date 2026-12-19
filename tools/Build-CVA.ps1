@@ -94,22 +94,42 @@ function Release-Com {
 # The VBA editor's objects give Windows PowerShell no type information, so
 # these helpers reach them through IDispatch by name. The leading comma keeps
 # a returned collection as one object instead of unrolling it.
+function ConvertTo-ComArguments {
+    # InvokeMember passes arguments as they are: a value that PowerShell has
+    # wrapped (the output of a cmdlet such as Join-Path, for example) reaches
+    # COM as a wrapper and is refused with DISP_E_TYPEMISMATCH. Unwrap each one.
+    param([object[]]$Arguments)
+    $plain = New-Object 'object[]' $Arguments.Count
+    for ($index = 0; $index -lt $Arguments.Count; $index++) {
+        $value = $Arguments[$index]
+        if ($null -ne $value) { $value = $value.PSObject.BaseObject }
+        $plain[$index] = $value
+    }
+    return ,$plain
+}
+
 function Get-ComProperty {
     param($Object, [string]$Name, [object[]]$Arguments = @())
     return ,([System.__ComObject].InvokeMember($Name, [System.Reflection.BindingFlags]::GetProperty,
-                                               $null, $Object, $Arguments))
+                                               $null, $Object, (ConvertTo-ComArguments $Arguments)))
 }
 
 function Set-ComProperty {
     param($Object, [string]$Name, $Value)
     [void][System.__ComObject].InvokeMember($Name, [System.Reflection.BindingFlags]::SetProperty,
-                                            $null, $Object, @($Value))
+                                            $null, $Object, (ConvertTo-ComArguments @($Value)))
 }
 
 function Invoke-ComMethod {
     param($Object, [string]$Name, [object[]]$Arguments = @())
     return ,([System.__ComObject].InvokeMember($Name, [System.Reflection.BindingFlags]::InvokeMethod,
-                                               $null, $Object, $Arguments))
+                                               $null, $Object, (ConvertTo-ComArguments $Arguments)))
+}
+
+function Get-SourcePath {
+    # The full Windows path of a repository file listed with forward slashes
+    param([string]$Path)
+    return [string][System.IO.Path]::GetFullPath((Join-Path $repoRoot $Path))
 }
 
 function Get-WindowsName {
@@ -298,7 +318,7 @@ try {
 
     Start-Step 'open-template'
     # UpdateLinks 0, ReadOnly: the template itself is never changed
-    $book = $excel.Workbooks.Open((Join-Path $repoRoot $configuration.template), 0, $true)
+    $book = $excel.Workbooks.Open((Get-SourcePath ([string]$configuration.template)), 0, $true)
     Complete-Step
 
     Start-Step 'save-as'
@@ -318,7 +338,7 @@ try {
     }
     foreach ($path in $modules) {
         Write-Host "   $path"
-        [void](Invoke-ComMethod $components 'Import' @((Join-Path $repoRoot $path)))
+        [void](Invoke-ComMethod $components 'Import' @((Get-SourcePath $path)))
     }
     Complete-Step
 
@@ -329,7 +349,7 @@ try {
     # The VBE may already have written Option Explicit there: replace, never append
     $existing = [int](Get-ComProperty $documentModule 'CountOfLines')
     if ($existing -gt 0) { [void](Invoke-ComMethod $documentModule 'DeleteLines' @(1, $existing)) }
-    [void](Invoke-ComMethod $documentModule 'AddFromString' @((Get-CodeBody (Join-Path $repoRoot $documents[0]))))
+    [void](Invoke-ComMethod $documentModule 'AddFromString' @([string](Get-CodeBody (Get-SourcePath $documents[0]))))
     Complete-Step
 
     Start-Step 'compile'
