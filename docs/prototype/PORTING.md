@@ -91,4 +91,4 @@ longer matches its ported hash there.
 
 | Issue | File | Change |
 | --- | --- | --- |
-| #223 | `src/core/CORE_BACVA.bas` | Identifier lookups and duplicate checks use one text-mode `Scripting.Dictionary` per table instead of row-by-row scans; tables are passed `ByRef`. No formula, result or error message changes; see [identifier lookups](../../tests/README.md#identifier-lookups) for the evidence |
+| #223 | `src/core/CORE_BACVA.bas` | Identifier lookups and duplicate checks sort each table once with `StrComp` in text mode and search it, instead of scanning rows; tables are passed `ByRef`. No formula, result or error message changes; see [identifier lookups](../../tests/README.md#identifier-lookups) for the evidence |
