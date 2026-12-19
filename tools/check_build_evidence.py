@@ -8,7 +8,9 @@ and checks it without Excel:
 - source identity: the commit exists, the build ran from a clean checkout,
   and the record lists exactly the manifest, the template and the components
   of its configuration in tools/vba-projects.json at that commit, in order,
-  each with the Git blob id it has there;
+  each with the Git blob id it has there and the SHA-256 of its bytes as a
+  checkout holds them (VBA components with CRLF line ends, as .gitattributes
+  checks them out; the other files as Git stores them);
 - the steps: every build step and prototype check appears once, in the
   order the script writes them; they ran in order until the first failure
   and not after it; the build, prototype_checks and outcome lines agree with
@@ -23,6 +25,7 @@ run Excel, and a PASS validates no CVA calculation.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -46,7 +49,9 @@ REQUIRED = ("schema", "built_at", "source_commit", "source_clean", "configuratio
             "destination", "simulated_failure", "excel_build", "excel_bitness", "excel_os",
             "windows", "build", "prototype_checks", "workbook", "outcome")
 HOST_FIELDS = ("excel_build", "excel_bitness", "windows")
-SHA256 = re.compile(r"^[0-9a-f]{64}$")
+# Line ends as .gitattributes checks the recorded files out: VBA components
+# with CRLF; the manifest (eol=lf) and the template (binary) as Git stores them.
+CRLF_SUFFIXES = (".bas", ".cls", ".frm")
 ASSERTIONS = re.compile(r"^(\d+)/(\d+) TestCatalogue rows PASS$")
 
 
@@ -110,6 +115,13 @@ def expected_files(root: Path, commit: str, configuration: str,
     return files
 
 
+def checkout_sha256(path: str, data: bytes) -> str:
+    """The SHA-256 of a committed file's bytes as a checkout of it holds them."""
+    if path.lower().endswith(CRLF_SUFFIXES):
+        data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    return hashlib.sha256(data).hexdigest()
+
+
 def check_files(root: Path, commit: str, record: Record, findings: list[str]) -> None:
     expected = expected_files(root, commit, record.values.get("configuration", ""), findings)
     listed = [(entry.get("kind", ""), entry.get("file", "")) for entry in record.files]
@@ -130,8 +142,10 @@ def check_files(root: Path, commit: str, record: Record, findings: list[str]) ->
             continue
         if entry.get("blob") != blob:
             findings.append(f"{path}: blob {entry.get('blob')} is not {blob}, its blob at {commit}")
-        if not SHA256.match(entry.get("sha256", "")):
-            findings.append(f"{path}: sha256 is not 64 lower-case hexadecimal digits")
+        digest = checkout_sha256(path, git(root, "cat-file", "blob", blob))
+        if entry.get("sha256") != digest:
+            findings.append(f"{path}: sha256 {entry.get('sha256')} is not {digest}, the SHA-256 "
+                            f"of its checkout at {commit}")
 
 
 def check_steps(record: Record, findings: list[str]) -> dict[str, str]:

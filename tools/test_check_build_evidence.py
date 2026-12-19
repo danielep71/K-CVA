@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 
 import check_build_evidence
-from check_build_evidence import BUILD_STEPS, PROTOTYPE_STEPS, RUN_ORDER, check
+from check_build_evidence import BUILD_STEPS, PROTOTYPE_STEPS, RUN_ORDER, check, checkout_sha256
 
 MANIFEST = {
     "schema_version": 1,
@@ -76,7 +76,7 @@ class Fixture:
         for kind, path in KINDS:
             data = (self.root / path).read_bytes()
             lines.append(f"file={path}; kind={kind}; blob={git(self.root, 'hash-object', path)}; "
-                         f"sha256={hashlib.sha256(data).hexdigest()}")
+                         f"sha256={checkout_sha256(path, data)}")
         lines += ["excel_build=16.0.19328.20000", "excel_bitness=x64",
                   "excel_os=Windows (64-bit) NT 10.00",
                   "windows=Windows 11 Pro, version 24H2, OS build 26100.4061"]
@@ -166,7 +166,24 @@ class BuildRecordTests(unittest.TestCase):
                            "src/core/CORE_A.bas: blob")
         sha = module.split("sha256=")[1]
         self.assertFinding(replace(lines, module, module.replace(sha, "ABC")),
-                           "sha256 is not")
+                           "src/core/CORE_A.bas: sha256 ABC is not")
+        # A well-formed but wrong digest, and the digest of the LF bytes that
+        # Git stores instead of the CRLF bytes a checkout holds
+        template = next(line for line in lines if line.startswith("file=src/workbook/Template.xlsx"))
+        self.assertFinding(replace(lines, template, template.split("sha256=")[0] + "sha256=" + "0" * 64),
+                           "src/workbook/Template.xlsx: sha256 " + "0" * 64)
+        stored = hashlib.sha256(FILES["src/core/CORE_A.bas"]).hexdigest()
+        self.assertFinding(replace(lines, module, module.replace(sha, stored)),
+                           f"src/core/CORE_A.bas: sha256 {stored} is not")
+
+    def test_checkout_sha256_follows_the_attributes(self) -> None:
+        lf, crlf = b"Option Explicit\nSub A()\nEnd Sub\n", b"Option Explicit\r\nSub A()\r\nEnd Sub\r\n"
+        self.assertEqual(checkout_sha256("src/core/X.bas", lf), hashlib.sha256(crlf).hexdigest())
+        self.assertEqual(checkout_sha256("src/core/X.bas", crlf), hashlib.sha256(crlf).hexdigest())
+        self.assertEqual(checkout_sha256("src/workbook/ThisWorkbook.cls", lf), hashlib.sha256(crlf).hexdigest())
+        self.assertEqual(checkout_sha256("tools/vba-projects.json", lf), hashlib.sha256(lf).hexdigest())
+        self.assertEqual(checkout_sha256("src/workbook/T.xlsx", b"PK\r\n\x00\n"),
+                         hashlib.sha256(b"PK\r\n\x00\n").hexdigest())
 
     def test_steps_must_be_complete_and_in_order(self) -> None:
         lines = self.fixture.lines()
