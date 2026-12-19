@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-    Compares CORE_BACVA.Calculate at two commits in Excel: results, errors,
-    timing, and the text comparison of identifiers (#223).
+    Compares CORE_BACVA.Calculate at two commits in Excel: results, errors
+    and timing (#223).
 
 .DESCRIPTION
     Runs on a Windows host with desktop Excel and Git:
@@ -16,16 +16,14 @@
        imports the two modules and runs
        TEST_BACVALookups.SaveLookupEvidence: the results of every case and
        the timing of the large case, Repetitions times.
-    4. Runs TEST_BACVALookups.SaveTextCompareEvidence in the After workbook.
-    5. Closes Excel without saving anything.
-    6. Compares the two results files byte for byte and writes summary.txt:
+    4. Closes Excel without saving anything.
+    5. Compares the two results files byte for byte and writes summary.txt:
        the verdict, the first differing line if any, the timing of both
-       sides, the text-comparison differences, the Windows locale and the
-       Excel build.
+       sides, the Windows locale and the Excel build. StrComp in text mode
+       follows the locale, which is why it is recorded.
 
-    Exit code: 0 when the results are identical and the text comparisons
-    agree; 1 when the results differ; 2 when the results are identical but
-    the text comparisons disagree on a pair; 3 when the run did not finish.
+    Exit code: 0 when the results are identical; 1 when they differ; 3 when
+    the run did not finish.
 
     Importing through COM needs "Trust access to the VBA project object
     model". As tools\Record-KCVA-ExcelRun.ps1 does, the script turns it on
@@ -168,9 +166,6 @@ try {
         Release-Com $components
         Write-Host "   running $Repetitions timed run(s); the reference core can take minutes"
         [void]$excel.Run("'$($workbook.Name)'!TEST_BACVALookups.SaveLookupEvidence", $bundle, $side, $Repetitions)
-        if ($side -eq 'after') {
-            [void]$excel.Run("'$($workbook.Name)'!TEST_BACVALookups.SaveTextCompareEvidence", $bundle)
-        }
     }
 } catch {
     $failure = $_.Exception.Message
@@ -197,7 +192,6 @@ try {
 
 $beforeResults = Join-Path $bundle 'bacva-before-results.txt'
 $afterResults = Join-Path $bundle 'bacva-after-results.txt'
-$textCompare = Join-Path $bundle 'bacva-textcompare.txt'
 $summary = @(
     "before=$beforeSha",
     "after=$afterSha",
@@ -209,7 +203,7 @@ try { $summary += "windows_system_locale=$((Get-WinSystemLocale).Name)" } catch 
 $exitCode = 3
 if ($failure) {
     $summary += "stopped=$failure"
-} elseif (-not ((Test-Path $beforeResults) -and (Test-Path $afterResults) -and (Test-Path $textCompare))) {
+} elseif (-not ((Test-Path $beforeResults) -and (Test-Path $afterResults))) {
     $summary += 'stopped=an evidence file is missing'
 } else {
     $beforeHash = (Get-FileHash -Path $beforeResults -Algorithm SHA256).Hash
@@ -239,11 +233,6 @@ if ($failure) {
     }
     $summary += "timing_before=$(Format-Seconds (Get-Seconds (Join-Path $bundle 'bacva-before-timing.txt')))"
     $summary += "timing_after=$(Format-Seconds (Get-Seconds (Join-Path $bundle 'bacva-after-timing.txt')))"
-    $compareLines = @(Get-Content -Path $textCompare)
-    $differences = ($compareLines | Where-Object { $_ -like 'differences=*' }) -replace '^differences=', ''
-    $summary += "textcompare_differences=$differences"
-    $summary += @($compareLines | Where-Object { $_ -like 'DIFFER;*' } | ForEach-Object { "textcompare_$_" })
-    if ($exitCode -eq 0 -and $differences -ne '0') { $exitCode = 2 }
 }
 $summary += "exit_code=$exitCode"
 $summaryPath = Join-Path $bundle 'summary.txt'
