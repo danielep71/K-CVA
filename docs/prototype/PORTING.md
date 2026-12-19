@@ -95,4 +95,4 @@ longer matches its ported hash there.
 | Issue | File | Change |
 | --- | --- | --- |
 | #181 | `tools/Build-CVA.ps1`, `tools/Build-CVA.cmd` | Builds only from a clean checkout, from the components that `tools/vba-projects.json` lists, to an explicit `.xlsm` destination that is never replaced; replaces the code of ThisWorkbook, compiles, checks the README buttons, records every step with the source commit and file hashes in a `.build.txt` record, and removes a partial workbook. No formula changes |
-| #223 | `src/core/CORE_BACVA.bas` | Identifier lookups and duplicate checks use one text-mode `Scripting.Dictionary` per table instead of row-by-row scans; tables are passed `ByRef`. No formula, result or error message changes; see [identifier lookups](../../tests/README.md#identifier-lookups) for the evidence |
+| #223 | `src/core/CORE_BACVA.bas` | Identifier lookups and duplicate checks sort each table once with `StrComp` in text mode and search it, instead of scanning rows; tables are passed `ByRef`. No formula, result or error message changes; see [identifier lookups](../../tests/README.md#identifier-lookups) for the evidence |
