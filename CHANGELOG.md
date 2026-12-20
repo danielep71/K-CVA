@@ -64,6 +64,14 @@ Use only the categories an entry needs.
   No formulas changed and no numerical or Excel acceptance is claimed
   ([#180](https://github.com/danielep71/K-CVA/issues/180)).
 
+- The `prototype-layout` gate checks the port record against the original
+  archive, keeps the intake records and the prototype fixtures byte for byte
+  (now labelled unvalidated in their folders), checks that
+  `tools/vba-projects.json` lists every source component, the approved
+  template and public button macros, and that the Windows launchers and
+  tool paths exist. The integrity report states that Excel was not run; no
+  gate builds a workbook or runs VBA (#183).
+
 - Retain the setup verification record and complete authenticated settings
   check (#20), with candidate-bound static checks, issue/evidence reconciliation
   and explicit host/platform limits. Record the accepted infrastructure
