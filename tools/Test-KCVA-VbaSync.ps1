@@ -21,8 +21,12 @@
         one changes nothing.
      7. remove-unlisted: -RemoveUnlisted removes M_User and the export then
         matches the commit.
-     8. calculations: the synchronised workbook still passes the prototype
-        checks of Build-CVA.ps1 (TestCatalogue rows 7 to 28 and Results!E10).
+     8. calculations: the synchronised workbook holds, cell for cell
+        (formulas and values), the sheets of the workbook as built, whose
+        prototype checks Build-CVA.ps1 ran in step 1, and step 7 showed that
+        its VBA equals the commit's. The prototype's macros are not run again:
+        Excel's macro settings may disable macros in a workbook opened from
+        disk, and these scripts change no security setting.
      9. wrong-workbook: a workbook without the template's sheets is refused
         by both scripts, and nothing is written.
     10. open-workbook: a workbook open in another Excel instance is refused.
@@ -51,6 +55,7 @@ $folder = Join-Path $repoRoot ("test-results\vba-sync-$($commit.Substring(0, 7))
 New-Item -ItemType Directory -Force -Path $folder | Out-Null
 $book = Join-Path $folder 'K-CVA.xlsm'
 $other = Join-Path $folder 'Other.xlsm'
+$builtCopy = Join-Path $folder 'K-CVA-as-built.xlsm'
 $userModule = "Public Sub UserMacro()`r`n    Debug.Print ""kept""`r`nEnd Sub"
 $driftLine = "' Added in Excel by the #182 acceptance run"
 $checks = New-Object System.Collections.Generic.List[string]
@@ -104,17 +109,16 @@ try {
     $built = Invoke-Tool 'Build-CVA.ps1' @('-Destination', $book)
     Add-Check 'build' ($built.Code -eq 0) "Build-CVA.ps1 exit $($built.Code)"
     if ($built.Code -ne 0) { throw 'The build failed; see its log.' }
+    Copy-Item -LiteralPath $book -Destination $builtCopy
 
     # 2. round-trip
     $export = Invoke-Tool 'Export-KCVA-VBA.ps1' @('-WorkbookPath', $book, '-OutDir', (Join-Path $folder 'export-built'))
-    Add-Check 'round-trip' ($export.Code -eq 0 -and (Test-Has $export @('RESULT=MATCH', 'binding=VERIFIED', "source_commit=$commit")))
-              "the built workbook's export matches the commit (exit $($export.Code))"
+    Add-Check 'round-trip' ($export.Code -eq 0 -and (Test-Has $export @('RESULT=MATCH', 'binding=VERIFIED', "source_commit=$commit"))) "the built workbook's export matches the commit (exit $($export.Code))"
 
     # 3. no-op
     $hash = Get-FileSha256 $book
     $sync = Invoke-Tool 'Sync-KCVA-VBA.ps1' @('-WorkbookPath', $book)
-    Add-Check 'no-op' ($sync.Code -eq 0 -and (Test-Has $sync @('outcome=NO_CHANGE', 'changes=0')) -and (Get-FileSha256 $book) -eq $hash)
-              "a synchronisation of the built workbook changes nothing (exit $($sync.Code); SHA-256 unchanged)"
+    Add-Check 'no-op' ($sync.Code -eq 0 -and (Test-Has $sync @('outcome=NO_CHANGE', 'changes=0')) -and (Get-FileSha256 $book) -eq $hash) "a synchronisation of the built workbook changes nothing (exit $($sync.Code); SHA-256 unchanged)"
 
     # 4. drift
     Edit-Workbook $book {
@@ -125,54 +129,70 @@ try {
         [void](Invoke-ComMethod (Get-ComProperty $added 'CodeModule') 'AddFromString' @($userModule))
     }
     $export = Invoke-Tool 'Export-KCVA-VBA.ps1' @('-WorkbookPath', $book, '-OutDir', (Join-Path $folder 'export-drift'))
-    Add-Check 'drift' ($export.Code -eq 1 -and (Test-Has $export @('added=M_User', 'removed=-', 'changed=M_Main', 'RESULT=DRIFT')))
-              "the changes made in Excel are reported (exit $($export.Code))"
+    Add-Check 'drift' ($export.Code -eq 1 -and (Test-Has $export @('added=M_User', 'removed=-', 'changed=M_Main', 'RESULT=DRIFT'))) "the changes made in Excel are reported (exit $($export.Code))"
 
     # 5. recovery
     $hash = Get-FileSha256 $book
     $sync = Invoke-Tool 'Sync-KCVA-VBA.ps1' @('-WorkbookPath', $book, '-SimulateFailure', 'compile')
-    Add-Check 'recovery-before-save' ($sync.Code -eq 1 -and (Test-Has $sync @('failed_step=compile', 'workbook_state=unchanged', 'backup=kept')) -and (Get-FileSha256 $book) -eq $hash)
-              "a failure after compile leaves the workbook as it was (exit $($sync.Code))"
+    Add-Check 'recovery-before-save' ($sync.Code -eq 1 -and (Test-Has $sync @('failed_step=compile', 'workbook_state=unchanged', 'backup=kept')) -and (Get-FileSha256 $book) -eq $hash) "a failure after compile leaves the workbook as it was (exit $($sync.Code))"
     $sync = Invoke-Tool 'Sync-KCVA-VBA.ps1' @('-WorkbookPath', $book, '-SimulateFailure', 'save')
-    Add-Check 'recovery-after-save' ($sync.Code -eq 1 -and (Test-Has $sync @('failed_step=save', 'workbook_state=restored from the copy')) -and (Get-FileSha256 $book) -eq $hash)
-              "a failure after save restores the workbook from its copy (exit $($sync.Code))"
+    Add-Check 'recovery-after-save' ($sync.Code -eq 1 -and (Test-Has $sync @('failed_step=save', 'workbook_state=restored from the copy')) -and (Get-FileSha256 $book) -eq $hash) "a failure after save restores the workbook from its copy (exit $($sync.Code))"
 
     # 6. sync and idempotence
     $sync = Invoke-Tool 'Sync-KCVA-VBA.ps1' @('-WorkbookPath', $book)
-    Add-Check 'sync' ($sync.Code -eq 0 -and (Test-Has $sync @('outcome=SYNCHRONISED', 'changed=M_Main', 'kept=M_User', 'step=verify; result=PASS')) -and (Get-FileSha256 $book) -ne $hash)
-              "M_Main is replaced from the source and M_User is kept (exit $($sync.Code))"
+    Add-Check 'sync' ($sync.Code -eq 0 -and (Test-Has $sync @('outcome=SYNCHRONISED', 'changed=M_Main', 'kept=M_User', 'step=verify; result=PASS')) -and (Get-FileSha256 $book) -ne $hash) "M_Main is replaced from the source and M_User is kept (exit $($sync.Code))"
     $hash = Get-FileSha256 $book
     $sync = Invoke-Tool 'Sync-KCVA-VBA.ps1' @('-WorkbookPath', $book)
-    Add-Check 'idempotence' ($sync.Code -eq 0 -and (Test-Has $sync @('outcome=NO_CHANGE')) -and (Get-FileSha256 $book) -eq $hash)
-              "a second synchronisation changes nothing (exit $($sync.Code); SHA-256 unchanged)"
+    Add-Check 'idempotence' ($sync.Code -eq 0 -and (Test-Has $sync @('outcome=NO_CHANGE')) -and (Get-FileSha256 $book) -eq $hash) "a second synchronisation changes nothing (exit $($sync.Code); SHA-256 unchanged)"
 
     # 7. remove-unlisted
     $sync = Invoke-Tool 'Sync-KCVA-VBA.ps1' @('-WorkbookPath', $book, '-RemoveUnlisted')
     $export = Invoke-Tool 'Export-KCVA-VBA.ps1' @('-WorkbookPath', $book, '-OutDir', (Join-Path $folder 'export-synced'))
-    Add-Check 'remove-unlisted' ($sync.Code -eq 0 -and (Test-Has $sync @('removed=M_User')) -and $export.Code -eq 0 -and (Test-Has $export @('RESULT=MATCH')))
-              "M_User is removed on request and the workbook matches the commit again (exits $($sync.Code), $($export.Code))"
+    Add-Check 'remove-unlisted' ($sync.Code -eq 0 -and (Test-Has $sync @('removed=M_User')) -and $export.Code -eq 0 -and (Test-Has $export @('RESULT=MATCH'))) "M_User is removed on request and the workbook matches the commit again (exits $($sync.Code), $($export.Code))"
 
     # 8. calculations
     $excel = $null
-    $workbook = $null
+    $asBuilt = $null
+    $synced = $null
     $detail = ''
     try {
-        $excel = New-Object -ComObject Excel.Application
-        $excel.DisplayAlerts = $false
-        $workbook = $excel.Workbooks.Open($book, 0, $true)
-        $prefix = "'" + $workbook.Name.Replace("'", "''") + "'!"
-        [void]$excel.Run($prefix + 'TEST_Prototype.RunPrototypeTests')
-        $catalogue = $workbook.Worksheets.Item('TestCatalogue')
-        $failed = @(7..28 | Where-Object { [string]$catalogue.Cells.Item($_, 7).Value2 -ne 'PASS' })
-        $status = [string]$excel.Run($prefix + 'M_Main.RunCVA_Silent')
-        $value = [double]$workbook.Worksheets.Item('Results').Range('E10').Value2
-        $passed = $failed.Count -eq 0 -and $status -eq 'OK' -and [math]::Abs($value - 553046.9653865349) -le 0.000001
-        $detail = "$(22 - $failed.Count)/22 TestCatalogue rows PASS; Results!E10=$($value.ToString('R', [System.Globalization.CultureInfo]::InvariantCulture))"
+        $excel = Start-IsolatedExcel
+        $asBuilt = $excel.Workbooks.Open($builtCopy, 0, $true)
+        $synced = $excel.Workbooks.Open($book, 0, $true)
+        $differences = New-Object System.Collections.Generic.List[string]
+        $names = @(foreach ($sheet in $asBuilt.Worksheets) { [string]$sheet.Name })
+        $syncedNames = @(foreach ($sheet in $synced.Worksheets) { [string]$sheet.Name })
+        if (($names -join '|') -cne ($syncedNames -join '|')) { $differences.Add("sheets: $($syncedNames -join ', ')") }
+        $cells = 0
+        foreach ($name in $names) {
+            if ($syncedNames -cnotcontains $name) { continue }
+            $left = $asBuilt.Worksheets.Item($name).UsedRange
+            $right = $synced.Worksheets.Item($name).UsedRange
+            if ([string]$left.Address($false, $false) -ne [string]$right.Address($false, $false)) {
+                $differences.Add("$name used range $($left.Address($false, $false)), now $($right.Address($false, $false))")
+                continue
+            }
+            foreach ($property in 'Formula', 'Value2') {
+                # @() flattens a range's two-dimensional array, and wraps a single cell's value
+                $before = @($left.$property)
+                $after = @($right.$property)
+                for ($index = 0; $index -lt $before.Count; $index++) {
+                    if (-not [object]::Equals($before[$index], $after[$index])) {
+                        $differences.Add("$name cell $($index + 1) of $($left.Address($false, $false)): $property differs")
+                        break
+                    }
+                }
+            }
+            $cells += $left.Cells.Count
+        }
+        $passed = $differences.Count -eq 0
+        $detail = if ($passed) { "$cells cells on $($names.Count) sheets equal those of the workbook as built (formulas and values)" } else { $differences -join '; ' }
     } catch {
         $passed = $false
         $detail = $_.Exception.Message
     } finally {
-        Stop-IsolatedExcel $excel $workbook
+        if ($null -ne $synced) { try { $synced.Close($false) } catch { }; Release-Com $synced }
+        Stop-IsolatedExcel $excel $asBuilt
     }
     Add-Check 'calculations' $passed $detail
 
@@ -192,8 +212,7 @@ try {
     $sync = Invoke-Tool 'Sync-KCVA-VBA.ps1' @('-WorkbookPath', $other)
     $export = Invoke-Tool 'Export-KCVA-VBA.ps1' @('-WorkbookPath', $other, '-OutDir', (Join-Path $folder 'export-other'))
     $records = @(Get-ChildItem -LiteralPath $folder -Filter 'Other.*' | Where-Object { $_.Name -ne 'Other.xlsm' })
-    Add-Check 'wrong-workbook' ($sync.Code -eq 2 -and $export.Code -eq 2 -and (Test-Has $sync @('lacks the sheets')) -and (Get-FileSha256 $other) -eq $hash -and $records.Count -eq 0)
-              "a workbook without the template's sheets is refused (exits $($sync.Code), $($export.Code)); nothing written"
+    Add-Check 'wrong-workbook' ($sync.Code -eq 2 -and $export.Code -eq 2 -and (Test-Has $sync @('lacks the sheets')) -and (Get-FileSha256 $other) -eq $hash -and $records.Count -eq 0) "a workbook without the template's sheets is refused (exits $($sync.Code), $($export.Code)); nothing written"
 
     # 10. open-workbook
     $excel = $null
@@ -220,8 +239,7 @@ try {
     $export = Invoke-Tool 'Export-KCVA-VBA.ps1' @('-WorkbookPath', $book, '-OutDir', (Join-Path $folder 'export-local'), '-WriteSource')
     $kept = (Get-Content -LiteralPath (Join-Path $repoRoot $source) -Raw).Contains("' local edit")
     & git checkout -- $source
-    Add-Check 'write-source' ($written -and $export.Code -eq 2 -and (Test-Has $export @('local changes')) -and $kept)
-              "the change made in Excel is written to $source; local changes to it are refused (exit $($export.Code))"
+    Add-Check 'write-source' ($written -and $export.Code -eq 2 -and (Test-Has $export @('local changes')) -and $kept) "the change made in Excel is written to $source; local changes to it are refused (exit $($export.Code))"
 } catch {
     Add-Check 'acceptance-run' $false $_.Exception.Message
 } finally {
