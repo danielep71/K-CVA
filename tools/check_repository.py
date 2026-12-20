@@ -19,6 +19,8 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'test-results' / 'integrity'
+# No gate starts Excel, on any host; Excel runs are recorded apart (docs/CI.md).
+EXCEL = 'not run: static checks only; no workbook is built and no VBA is compiled or run'
 
 
 def download_archive(url: str) -> bytes:
@@ -115,6 +117,7 @@ def main() -> int:
         'python': sys.version, 'platform': platform.platform(),
         'files_sha256': files, 'checks': checks,
         'scope': 'Repository infrastructure only; no numerical or Excel certification',
+        'excel': EXCEL,
     }
     def run(name: str, command: list[str]) -> None:
         try:
@@ -141,6 +144,7 @@ def main() -> int:
         run('changelog', [sys.executable, 'tools/check_changelog.py'])
         for gate in ('source', 'conditionals', 'jumps', 'public_api', 'dependencies'):
             run('vba-' + gate.replace('_', '-'), [sys.executable, f'tools/check_vba_{gate}.py'])
+        run('prototype-layout', [sys.executable, 'tools/check_prototype.py'])
         for path in tracked:
             if path.endswith('.mjs'):
                 run('syntax-' + Path(path).stem, ['node', '--check', path])
@@ -160,6 +164,7 @@ def main() -> int:
         checks.append({'name': 'repository-validation', 'exit_code': 1, 'error': str(error)})
         print(str(error), file=sys.stderr)
     report['status'] = 'pass' if all(x['exit_code'] == 0 for x in checks) else 'fail'
+    print('Excel: ' + EXCEL, flush=True)
     (OUT / 'report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     return 0 if report['status'] == 'pass' else 1
 
