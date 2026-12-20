@@ -1,16 +1,12 @@
 <div align="center">
 
-> Prototype port (#180): sources, template and tooling are now present. Earlier
-> setup-only absence statements below describe the v0.1.0 baseline. This port
-> provides no numerical or Excel acceptance. See the [porting record](docs/prototype/PORTING.md).
-
 # K-CVA
 
 **Regulatory capital for credit valuation adjustment risk**
 
 An Excel/VBA project for transparent methods and traceable CVA capital calculations.
 
-[![Stage: repository setup](https://img.shields.io/badge/Stage-Repository_setup-16324f?style=for-the-badge)](#project-status)
+[![Stage: unvalidated prototype](https://img.shields.io/badge/Stage-Unvalidated_prototype-16324f?style=for-the-badge)](#project-status)
 [![Target: Excel VBA](https://img.shields.io/badge/Target-Excel_VBA-217346?style=for-the-badge)](INSTALLATION.md)
 [![Framework: EU CRR3](https://img.shields.io/badge/Framework-EU_CRR3-007f86?style=for-the-badge)](docs/methodology/README.md)
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-16324f?style=for-the-badge)](LICENSE)
@@ -24,9 +20,11 @@ An Excel/VBA project for transparent methods and traceable CVA capital calculati
 </div>
 
 > [!IMPORTANT]
-> **Repository setup only.** There is no calculation engine, public API,
-> workbook or validated method yet. Nothing here should be used to compute
-> capital. Repository CI checks infrastructure; it does not establish numerical
+> **Unvalidated prototype.** The repository holds a BA-CVA prototype, ported
+> as delivered, and the tooling that builds and synchronises its workbook. No
+> calculation, parameter or method is numerically or regulatorily validated,
+> and no workbook is released. Nothing here should be used to compute capital.
+> Repository CI checks infrastructure; it does not establish numerical
 > correctness or regulatory compliance.
 
 ## Purpose and scope
@@ -54,15 +52,19 @@ See the [decision register](docs/DECISIONS.md) and
 | Repository infrastructure | CI, issue policy, static checks and development conventions, [certified for v0.1.0](docs/evidence/certification-2026-11-08.md) | Ongoing maintenance |
 | Methodology | Regulatory basis, source copy, BA-CVA input definitions and test-case format | Calculation implementation and numerical validation |
 | VBA regression harness | Neutral example suite, evidence tooling and [recorded Excel smoke-test PASS](docs/evidence/excel-run-194e9cd.md) | Validation of future changes |
-| Calculation product | No engine, public API or workbook | Future implementation, testing and release |
+| Prototype | The [ported BA-CVA prototype](docs/prototype/PORTING.md): core, three facade functions, Excel adapter, source template, its own tests and intake cases, all **unvalidated** (#180) | Numerical and regulatory validation, formula remediation, SA-CVA ([deferred requirements](docs/evidence/v0.2.0-closeout.md#deferred-requirements)) |
+| Workbook tooling | [Build, export and synchronisation](INSTALLATION.md#building-and-synchronising-the-workbook) of the workbook from a commit, with drift reports and recovery, run in Excel by the maintainer (#181, #182); the `prototype-layout` gate (#183) | Workbook layout alignment ([v0.3.0](https://github.com/danielep71/K-CVA/milestone/3)) |
+| Calculation product | No validated engine, supported release or published workbook | Future validation, testing and release |
 
 **No version, tag or workbook has been released.** Milestone
 **v0.1.0 — Repo setup** is closed: its infrastructure was certified on
 2026-11-08, as the [certification record](docs/evidence/certification-2026-11-08.md)
 and the [file audit](docs/evidence/v0.1.0-file-audit.md) show. The open
-milestone is **v0.2.0 — Prototype setup**. See the
-[closeout checklist](docs/CLOSEOUT.md), [change history](CHANGELOG.md) and
-[release procedure](RELEASING.md).
+milestone is **v0.2.0 — Prototype setup**: the port and its tooling, with no
+numerical or regulatory acceptance. Its [closeout record](docs/evidence/v0.2.0-closeout.md)
+lists the evidence and what remains deferred. See also the
+[v0.1.0 closeout checklist](docs/CLOSEOUT.md), [change history](CHANGELOG.md)
+and [release procedure](RELEASING.md).
 
 ## Getting started
 
@@ -71,6 +73,7 @@ Choose the route that fits your purpose:
 | I want to… | Start here |
 | --- | --- |
 | Understand the intended calculation | [Methodology](docs/methodology/README.md) and [scope decisions](docs/DECISIONS.md) |
+| Build the prototype workbook | [Building and synchronising the workbook](INSTALLATION.md#building-and-synchronising-the-workbook) |
 | Set up a development environment | [Installation guide](INSTALLATION.md) |
 | Explore the test scaffold | [Tests and evidence](tests/README.md) |
 | Contribute or report an issue | [Contribution guide](CONTRIBUTING.md) |
@@ -87,17 +90,31 @@ For development:
    python tools/check_repository.py
    ```
 
-3. To explore the VBA harness, follow
+3. To build the prototype workbook on Windows desktop Excel, run
+   `tools\Build-CVA.cmd` from a clean checkout
+   ([building and synchronising](INSTALLATION.md#building-and-synchronising-the-workbook)).
+4. To explore the VBA harness, follow
    [importing VBA into Excel](INSTALLATION.md#importing-vba-into-excel) and
    [running the harness](INSTALLATION.md#running-the-harness), then run
    `TEST_Examples.RunExampleTests`.
-4. Read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing a change.
+5. Read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing a change.
 
 ## What exists today
 
 The repository checks cover tooling tests, label and issue-form configuration,
-numerical test-case **format**, exported VBA static rules and workflows.
-They read files only: they neither compile VBA nor test a CVA calculation.
+numerical test-case **format**, exported VBA static rules, the prototype's
+layout and workflows. They read files only: they neither compile VBA nor test
+a CVA calculation, and their report says that Excel was not run.
+
+The [prototype](docs/prototype/PORTING.md) is kept as delivered: its archive,
+hashes and every change since are recorded, and its intake cases and expected
+values are labelled unvalidated. Its workbook is built from the source of a
+commit by `tools\Build-CVA.cmd`; `tools\Export-KCVA-VBA.cmd` reports how a
+workbook differs from a commit and `tools\Sync-KCVA-VBA.cmd` brings one to a
+commit with a copy and recovery. The maintainer ran them in Excel; the
+results are recorded in #181 and #182 and summarised in the
+[v0.2.0 closeout record](docs/evidence/v0.2.0-closeout.md). The prototype's
+own checks passing in those runs validates no calculation.
 
 The regression harness exercises a neutral example suite, with no CVA formula.
 A [maintainer-supplied Excel run](docs/evidence/excel-run-194e9cd.md) records
@@ -122,12 +139,14 @@ See [CI coverage](docs/CI.md), [tooling](tools/README.md) and
 | Document | Purpose |
 | --- | --- |
 | [docs/REPOSITORY_STRUCTURE.md](docs/REPOSITORY_STRUCTURE.md) | Layout, dependency direction, public API boundary, contracts |
+| [docs/prototype/PORTING.md](docs/prototype/PORTING.md) | The prototype port: provenance, placement, changes since intake, building and synchronising |
+| [docs/contracts/PROTOTYPE.md](docs/contracts/PROTOTYPE.md), [docs/methodology/PROTOTYPE.md](docs/methodology/PROTOTYPE.md) | The prototype's intake contract and methodology, retained unvalidated |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Scope, architecture and methodology decisions, open and closed |
 | [docs/methodology/README.md](docs/methodology/README.md) | Regulatory basis, approaches, BA-CVA inputs, version applicability, source register, traceability |
 | [docs/methodology/sources/README.md](docs/methodology/sources/README.md) | The copy of the CRR provisions relied on, with hashes and terms of use |
 | [docs/methodology/TEST_CASES.md](docs/methodology/TEST_CASES.md) | Test-case files, tolerances, reference classes, completeness |
 | [docs/VBA_HOUSE_STYLE.md](docs/VBA_HOUSE_STYLE.md) | VBA naming, contracts, errors, cleanup, encoding |
-| [INSTALLATION.md](INSTALLATION.md) | Excel host, developer setup and evidence locations, importing and exporting the VBA source, running the harness |
+| [INSTALLATION.md](INSTALLATION.md) | Excel host, developer setup and evidence locations, importing and exporting the VBA source, building and synchronising the workbook, running the harness |
 | [tests/README.md](tests/README.md) | Test layout, the VBA harness and its log format |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Reporting a problem with synthetic data; the development workflow; validation rules |
 | [docs/GOVERNANCE.md](docs/GOVERNANCE.md) | Branches, integration, review, protection, issues |
@@ -137,7 +156,7 @@ See [CI coverage](docs/CI.md), [tooling](tools/README.md) and
 | [NOTICE.md](NOTICE.md), [LICENSE](LICENSE) | Copyright, provenance and the MPL-2.0 licence |
 | [CHANGELOG.md](CHANGELOG.md), [RELEASING.md](RELEASING.md) | What changed, versions and the release procedure |
 | [docs/CLOSEOUT.md](docs/CLOSEOUT.md) | The v0.1.0 closeout checklist and evidence index |
-| [docs/evidence/](docs/evidence/) | Retained evidence: the [Excel scaffold run](docs/evidence/excel-run-194e9cd.md), the [v0.1.0 file audit](docs/evidence/v0.1.0-file-audit.md) and [certification record](docs/evidence/certification-2026-11-08.md) |
+| [docs/evidence/](docs/evidence/) | Retained evidence: the [Excel scaffold run](docs/evidence/excel-run-194e9cd.md), the [v0.1.0 file audit](docs/evidence/v0.1.0-file-audit.md) and [certification record](docs/evidence/certification-2026-11-08.md), the [v0.2.0 closeout record](docs/evidence/v0.2.0-closeout.md) |
 | [docs/TRAFFIC.md](docs/TRAFFIC.md) | Repository traffic history: schedule, credential, stored data, recovery |
 
 </details>

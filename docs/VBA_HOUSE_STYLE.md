@@ -1,12 +1,9 @@
 # VBA house style
 
-> Prototype port (#180): sources, template and tooling are now present. Earlier
-> setup-only absence statements below describe the v0.1.0 baseline. This port
-> provides no numerical or Excel acceptance. See the [porting record](prototype/PORTING.md).
-
-These conventions apply to the first and subsequent VBA components.
-No production VBA exists yet; tests/modules holds the test harness and its
-example suite (#10). The mechanical rules are checked
+These conventions apply to every VBA component. The first production
+components are those of the unvalidated prototype ported under #180, which
+keep their intake code ([porting record](prototype/PORTING.md)); tests/modules
+holds the test harness, its example suite (#10) and the prototype's suites. The mechanical rules are checked
 statically by the [VBA static checks](CI.md#vba-static-checks), which also
 list what they cannot see; runtime verification and failure-path evidence
 belong to #10/#11.
