@@ -69,11 +69,12 @@ function Get-FileSha256 {
 
 function Test-FileInUse {
     # True when another program holds the file open, as Excel does with a
-    # workbook it has open (and whose unsaved changes the file does not hold)
-    param([string]$Path)
+    # workbook it has open (and whose unsaved changes the file does not hold).
+    # $Access is the access the caller needs: Read lets a read-only file pass
+    param([string]$Path, [System.IO.FileAccess]$Access = [System.IO.FileAccess]::ReadWrite)
     try {
         $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open,
-                                         [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+                                         $Access, [System.IO.FileShare]::None)
         $stream.Close()
         return $false
     } catch {

@@ -90,7 +90,8 @@ workbook. The #180 entry adds the unvalidated prototype port for v0.2.0.
   `tools\Sync-KCVA-VBA.cmd` brings a workbook to the source of a clean
   checkout, keeps unlisted modules unless asked to remove them, saves only
   when something changed and keeps a copy until it succeeds; both refuse a
-  workbook that is open or of another configuration.
+  workbook that is open or of another configuration, and the
+  synchronisation also refuses a read-only one.
   `tools\Test-KCVA-VbaSync.ps1` runs their acceptance scenarios in Excel
   (#182).
 

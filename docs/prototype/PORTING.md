@@ -113,14 +113,16 @@ setting.
   source commit, the workbook's SHA-256 before and after and every change.
 - `powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-KCVA-VbaSync.ps1`
   runs the acceptance scenarios of #182 in Excel (round trip, no-op,
-  drift, recovery after a failure, wrong and open workbooks, write-back)
-  and writes their evidence and `summary.txt` under `test-results\`.
+  drift, recovery after a failure, wrong, open and read-only workbooks,
+  write-back) and writes their evidence and `summary.txt` under
+  `test-results\`.
 
 Both scripts refuse, with exit code 2 and without changing anything, a
 workbook that is open in Excel (its unsaved changes are not in the file) or
-that lacks a sheet of the template or a VBA project. `tools/vba_sync.py`
-holds their comparison rules and is tested without Excel by
-`tools/test_vba_sync.py`. Neither script changes a calculation; a workbook
+that lacks a sheet of the template or a VBA project. The export accepts a
+read-only workbook, which it never writes; the synchronisation refuses one.
+`tools/vba_sync.py` holds their comparison rules and is tested without Excel
+by `tools/test_vba_sync.py`. Neither script changes a calculation; a workbook
 synchronised from a commit computes what that commit computes.
 
 ## Changes after intake

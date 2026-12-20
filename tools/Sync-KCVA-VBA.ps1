@@ -10,10 +10,10 @@
     1. Refuses, with exit code 2 and without changing anything, when Git or
        Python is missing, the checkout has local changes to tracked files,
        the workbook is missing or not an .xlsm, lies inside the checkout but
-       outside build\ and test-results\, is open in Excel or another program
-       (it may hold unsaved changes), or is not a workbook of the
-       configuration (tools\vba_sync.py identify: every sheet of the template
-       and a VBA project).
+       outside build\ and test-results\, is read-only, is open in Excel or
+       another program (it may hold unsaved changes), or is not a workbook of
+       the configuration (tools\vba_sync.py identify: every sheet of the
+       template and a VBA project).
     2. Copies the workbook to <stem>.pre-vba-sync.<timestamp>.xlsm beside it.
     3. Opens it in a new Excel instance that runs no macro and no event, and
        refuses when Excel opens it read-only. Exports every component and
@@ -99,6 +99,7 @@ if (Test-Inside $workbook $repoRoot) {
     $allowed = (Test-Inside $workbook (Join-Path $repoRoot 'build')) -or (Test-Inside $workbook (Join-Path $repoRoot 'test-results'))
     if (-not $allowed) { Stop-Refused "Inside the checkout, synchronise only workbooks under build\ or test-results\: $workbook" }
 }
+if ((Get-Item -LiteralPath $workbook).IsReadOnly) { Stop-Refused "$workbook is read-only; clear its read-only attribute first." }
 if (Test-FileInUse $workbook) {
     Stop-Refused "$workbook is open in Excel or another program and may hold unsaved changes; save and close it first."
 }
