@@ -8,7 +8,8 @@
     Runs on a Windows host with desktop Excel, Git and Python 3.12 or later:
 
     1. Refuses, with exit code 2, when the workbook is missing, is not an
-       .xlsm, is open in Excel (its unsaved changes would not be exported),
+       .xlsm, is open in Excel (its unsaved changes would not be exported;
+       a read-only file is accepted, since nothing is written to it),
        is not a workbook of the "prototype" configuration of
        tools\vba-projects.json (tools\vba_sync.py identify: every sheet of the
        template and a VBA project), or when the output folder exists and is
@@ -69,7 +70,7 @@ foreach ($tool in 'git', 'python') {
 $workbook = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($startDirectory, $WorkbookPath))
 if (-not (Test-Path -LiteralPath $workbook -PathType Leaf)) { Stop-Refused "$workbook does not exist." }
 if ([System.IO.Path]::GetExtension($workbook) -ne '.xlsm') { Stop-Refused "$workbook is not an .xlsm workbook." }
-if (Test-FileInUse $workbook) {
+if (Test-FileInUse $workbook ([System.IO.FileAccess]::Read)) {
     Stop-Refused "$workbook is open in Excel or another program; save and close it first, since unsaved changes would not be exported."
 }
 $identity = Invoke-VbaSyncTool $repoRoot @('identify', '--workbook', $workbook)

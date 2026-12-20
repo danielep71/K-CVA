@@ -30,7 +30,9 @@
      9. wrong-workbook: a workbook without the template's sheets is refused
         by both scripts, and nothing is written.
     10. open-workbook: a workbook open in another Excel instance is refused.
-    11. write-source: a change made in Excel is written back into
+    11. read-only: a copy with the read-only attribute is exported
+        (RESULT=MATCH) and refused by the synchronisation, unchanged.
+    12. write-source: a change made in Excel is written back into
         src\workbook\M_Main.bas with -WriteSource; local changes to that file
         are refused. The file is restored from the commit afterwards.
 
@@ -226,7 +228,18 @@ try {
     }
     Add-Check 'open-workbook' ($sync.Code -eq 2 -and (Test-Has $sync @('is open in Excel'))) "a workbook open in Excel is refused (exit $($sync.Code))"
 
-    # 11. write-source
+    # 11. read-only
+    $readOnly = Join-Path $folder 'ReadOnly.xlsm'
+    Copy-Item -LiteralPath $book -Destination $readOnly
+    (Get-Item -LiteralPath $readOnly).IsReadOnly = $true
+    $hash = Get-FileSha256 $readOnly
+    $export = Invoke-Tool 'Export-KCVA-VBA.ps1' @('-WorkbookPath', $readOnly, '-OutDir', (Join-Path $folder 'export-read-only'))
+    $sync = Invoke-Tool 'Sync-KCVA-VBA.ps1' @('-WorkbookPath', $readOnly)
+    $unchanged = (Get-FileSha256 $readOnly) -eq $hash
+    (Get-Item -LiteralPath $readOnly).IsReadOnly = $false
+    Add-Check 'read-only' ($export.Code -eq 0 -and (Test-Has $export @('RESULT=MATCH')) -and $sync.Code -eq 2 -and (Test-Has $sync @('is read-only')) -and $unchanged) "a read-only workbook is exported and refused by the synchronisation, unchanged (exits $($export.Code), $($sync.Code))"
+
+    # 12. write-source
     $source = 'src/workbook/M_Main.bas'
     Edit-Workbook $book { param($components) Add-DriftLine $components }
     $export = Invoke-Tool 'Export-KCVA-VBA.ps1' @('-WorkbookPath', $book, '-OutDir', (Join-Path $folder 'export-write'), '-WriteSource')
