@@ -36,7 +36,8 @@ the numerical [test-case files](methodology/TEST_CASES.md#checking) (gate
 `test-cases`), the [changelog and `VERSION`](../CHANGELOG.md#date-and-version-rules)
 (gate `changelog`: headings, dates, order, link references, and no `VERSION`
 before a dated release, then equal to the newest; nothing is tagged or
-published), the static [VBA checks](#vba-static-checks), Python/Node/JSON syntax, [relative Markdown links and their anchors](#markdown-links)
+published), the static [VBA checks](#vba-static-checks), the
+[prototype layout](#prototype-layout) (gate `prototype-layout`), Python/Node/JSON syntax, [relative Markdown links and their anchors](#markdown-links)
 (gate `markdown-links`), the
 [workflow rules](#workflow-rules) (gate `workflow-rules`),
 workflow syntax/expressions with actionlint, and whitespace in all committed
@@ -53,7 +54,10 @@ is tested by the Python tooling tests and the workflow by actionlint.
 
 `test-results/integrity/` contains individual logs and a JSON report with the
 actual checkout commit, dirty flag, tracked-file SHA-256 digests, tool versions,
-commands and exit codes. Stage intended new files before a local run so they
+commands and exit codes. Its `excel` field, also printed last, says that Excel
+was not run: no gate builds a workbook or compiles or runs VBA, on any host,
+so neither a local run nor CI is evidence of an Excel run. Excel runs are
+recorded apart ([INSTALLATION.md](../INSTALLATION.md#recording-an-excel-run)). Stage intended new files before a local run so they
 are included in tracked-file checks. A dirty local run describes those files,
 not an immutable clean commit. CI tests GitHub's PR merge checkout and records
 the PR head separately. Evidence is uploaded even on failure, named with the
@@ -157,6 +161,24 @@ dependency check and its fixtures are written for this repository. The
 Python quality gates use this repository's own configuration. The test-case format
 checker (#10) and the changelog check (#17) were adopted later; see
 [NOTICE.md](../NOTICE.md).
+
+## Prototype layout
+
+`tools/check_prototype.py` (gate `prototype-layout`, #183) checks the layout
+of the ported prototype and the paths its Windows tooling relies on. Like the
+other gates it is static: it builds, compiles and runs nothing and needs no
+Excel. Its fixtures are in `tools/test_check_prototype.py`.
+
+| Part | Checks |
+| --- | --- |
+| Port record | [PORT_MANIFEST.json](prototype/PORT_MANIFEST.json) records the SHA-256 of the [original archive](prototype/K-CVA-Prototype.zip) and maps each of its members, once, to one tracked destination, with the member's hash; [INTAKE_SHA256.json](prototype/INTAKE_SHA256.json) lists the same hashes. The intake records under `docs/prototype/` and the prototype fixtures under `tests/fixtures/prototype/` and `tests/expected/prototype/` that the port kept byte for byte still hold the archive's bytes (or their LF form): nothing regenerates or repairs them. Each fixture folder holds only those files and a `README.md` that labels them unvalidated. Files the port changed, and later changes to sources, are recorded in the [porting record](prototype/PORTING.md#changes-after-intake), not here |
+| VBA projects | Each configuration of [vba-projects.json](../tools/vba-projects.json) names the approved source template and tracked components in their homes (modules in `src/core/`, `src/modules/`, `src/workbook/` or `tests/modules/`, document modules in `src/workbook/`), each once, with distinct `VB_Name`s; each macro its buttons call is a public `Sub` of a listed module; every component under `src/` belongs to a configuration, so that no build leaves one out |
+| Packaging paths | Each `tools/*.cmd` launcher starts, once, the tracked `.ps1` of its own name; every `tools\` path that a script, launcher or `.psm1` in `tools/` names is tracked, except on an attribution line citing NOTICE.md; `build/` and `test-results/` workbooks are ignored by Git and the source template is not |
+
+Paths in the two manifests are repository-relative with `/` separators: a
+backslash, a drive or root, an empty, `.` or `..` part fails. Whether a
+listed module compiles, a button exists on its sheet or a build succeeds is
+shown only by a build in Excel ([porting record](prototype/PORTING.md)).
 
 ## Python quality gates
 
