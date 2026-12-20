@@ -306,3 +306,19 @@ components (`tools/vba-projects.json`), the template saved at an explicit
 destination, and document-module code replaced rather than imported. No
 K-SACCR code was copied. Its COM helpers come from this repository's
 `tools/Record-KCVA-ExcelRun.ps1`.
+
+## VBA export and synchronisation (#182)
+
+`tools/Export-KCVA-VBA.ps1`, `tools/Sync-KCVA-VBA.ps1`, their launchers and
+`tools/vba_sync.py` adapt the design of K-SACCR's `tools/Export-SACCR-VBA.ps1`,
+`tools/Sync-SACCR-VBA.ps1`, their CMD launchers and
+`tools/compare_vba_export.py`, read at
+`03b8860a997d21cd34667ed221eb8e57eaeb243e`: an export manifest binding the
+exported files to the workbook's SHA-256, comparison rules that ignore line
+endings, trailing blank lines and the letter case of code outside strings
+and comments, document-module code replaced rather than imported, a copy of
+the workbook kept until a synchronisation succeeds and a refusal of a
+workbook that Excel opens read-only. `parse` and `fold_case` in
+`tools/vba_sync.py` follow that comparer's functions of the same names;
+names, paths, the manifest format and the planning, verification and
+write-back steps are this repository's own.

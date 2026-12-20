@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "VBA project configurations of the workbooks built from source. tools/Build-CVA.ps1 builds the prototype configuration and tools/check_build_evidence.py checks its record against the commit. Paths are relative to the repository root; standard modules are imported in the listed order.",
+  "description": "VBA project configurations of the workbooks built from source. tools/Build-CVA.ps1 builds the prototype configuration and tools/check_build_evidence.py checks its record against the commit; tools/Export-KCVA-VBA.ps1 and tools/Sync-KCVA-VBA.ps1 compare a workbook with it and synchronise one from it. Paths are relative to the repository root; standard modules are imported in the listed order.",
   "configurations": {
     "prototype": {
       "description": "The ported prototype workbook: the template, the core, the facade, the Excel adapter, ThisWorkbook and the prototype suite that its Run tests button calls.",

@@ -86,6 +86,45 @@ were not run in this Linux environment. The earlier setup harness evidence
 does not cover these newly ported modules. See [validation notes](VALIDATION.md)
 for the original pending host checks. Final check results belong in the task PR.
 
+## Synchronising VBA with a workbook
+
+The source tree stays authoritative. Three scripts move VBA between it and a
+workbook of the "prototype" configuration of `tools/vba-projects.json`, on a
+Windows host with desktop Excel, Git and Python 3.12 or later, and with
+"Trust access to the VBA project object model" on; they change no security
+setting.
+
+- `tools\Export-KCVA-VBA.cmd -WorkbookPath <workbook>` opens the workbook
+  read-only, exports every component with an `export-manifest.json` that
+  binds it to the workbook's SHA-256, and reports, against the checked-out
+  commit, the components added in the workbook, removed from it and changed
+  (`RESULT=MATCH` or `DRIFT`). With `-WriteSource` it writes the changed
+  components of the configuration into the source tree, in CRLF and ASCII,
+  after refusing local changes to those files; it never writes an unlisted
+  component, deletes a file or writes a change of letter case only.
+- `tools\Sync-KCVA-VBA.cmd -WorkbookPath <workbook>` brings the workbook to
+  the source of a clean checkout: it imports missing modules, replaces
+  changed ones, replaces the code of the workbook's own document module from
+  `ThisWorkbook.cls`, keeps modules that the configuration does not list
+  (`-RemoveUnlisted` removes them) and leaves the sheets alone. It compiles,
+  verifies the result against the source and saves only when something
+  changed. A copy of the workbook is kept until the run succeeds, and the
+  record `<stem>.vba-sync-<timestamp>.txt` beside the workbook names the
+  source commit, the workbook's SHA-256 before and after and every change.
+- `powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-KCVA-VbaSync.ps1`
+  runs the acceptance scenarios of #182 in Excel (round trip, no-op,
+  drift, recovery after a failure, wrong, open and read-only workbooks,
+  write-back) and writes their evidence and `summary.txt` under
+  `test-results\`.
+
+Both scripts refuse, with exit code 2 and without changing anything, a
+workbook that is open in Excel (its unsaved changes are not in the file) or
+that lacks a sheet of the template or a VBA project. The export accepts a
+read-only workbook, which it never writes; the synchronisation refuses one.
+`tools/vba_sync.py` holds their comparison rules and is tested without Excel
+by `tools/test_vba_sync.py`. Neither script changes a calculation; a workbook
+synchronised from a commit computes what that commit computes.
+
 ## Changes after intake
 
 The table above and [PORT_MANIFEST.json](PORT_MANIFEST.json) record the intake
@@ -95,4 +134,5 @@ longer matches its ported hash there.
 | Issue | File | Change |
 | --- | --- | --- |
 | #181 | `tools/Build-CVA.ps1`, `tools/Build-CVA.cmd` | Builds only from a clean checkout, from the components that `tools/vba-projects.json` lists, to an explicit `.xlsm` destination that is never replaced; replaces the code of ThisWorkbook, compiles, checks the README buttons, records every step with the source commit and file hashes in a `.build.txt` record, and removes a partial workbook. No formula changes |
+| #182 | `tools/Export-KCVA-VBA.ps1`, `tools/Sync-KCVA-VBA.ps1`, their `.cmd` launchers, `tools/KCVA-Vba.psm1`, `tools/vba_sync.py`, `tools/Test-KCVA-VbaSync.ps1` | Export of a workbook's VBA with drift reporting and optional write-back, and synchronisation of a workbook from a clean checkout, as described in [Synchronising VBA with a workbook](#synchronising-vba-with-a-workbook). No formula changes |
 | #223 | `src/core/CORE_BACVA.bas` | Identifier lookups and duplicate checks sort each table once with `StrComp` in text mode and search it, instead of scanning rows; tables are passed `ByRef`. No formula, result or error message changes; see [identifier lookups](../../tests/README.md#identifier-lookups) for the evidence |
