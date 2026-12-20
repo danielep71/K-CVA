@@ -33,6 +33,13 @@ the components that vba-projects.json lists and records every step beside it
 (docs/prototype/PORTING.md, Running and acceptance limits); it needs a
 Windows host with Excel. check_build_evidence.py checks that record against
 the commit without Excel, with fixtures in test_check_build_evidence.py.
+Export-KCVA-VBA.ps1 and Sync-KCVA-VBA.ps1, started by their .cmd launchers,
+export a workbook's VBA and report its drift from the commit, or bring a
+workbook to the source of a clean checkout (docs/prototype/PORTING.md,
+Synchronising VBA with a workbook); they share KCVA-Vba.psm1 and need a
+Windows host with Excel. Test-KCVA-VbaSync.ps1 runs their acceptance
+scenarios there. vba_sync.py holds their comparison, planning, verification
+and write-back rules without Excel, with fixtures in test_vba_sync.py.
 check_links.py checks relative Markdown links and their anchors by GitHub's
 slug rule; check_external_links.py, run weekly by the External links
 workflow, reports broken http(s) links; both have fixtures in

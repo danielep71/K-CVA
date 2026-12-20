@@ -83,6 +83,17 @@ workbook. The #180 entry adds the unvalidated prototype port for v0.2.0.
   commit. The prototype's smoke checks are recorded apart from the build
   steps and certify nothing (#181).
 
+- `tools\Export-KCVA-VBA.cmd` exports the VBA of a workbook read-only and
+  reports the components added, removed and changed against the checked-out
+  commit, with the workbook's identity; `-WriteSource` writes the changed
+  ones back into the source tree after refusing local changes to them.
+  `tools\Sync-KCVA-VBA.cmd` brings a workbook to the source of a clean
+  checkout, keeps unlisted modules unless asked to remove them, saves only
+  when something changed and keeps a copy until it succeeds; both refuse a
+  workbook that is open or of another configuration.
+  `tools\Test-KCVA-VbaSync.ps1` runs their acceptance scenarios in Excel
+  (#182).
+
 - `CORE_BACVA.Calculate` finds and checks identifiers by sorting each table
   once with `StrComp` in text mode and searching it, instead of scanning
   rows, so its cost no longer grows with the product of the table sizes.
