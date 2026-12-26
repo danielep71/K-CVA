@@ -10,6 +10,8 @@ not matched with regular expressions. Rules (docs/CI.md, Workflow rules):
   ``MAX_TIMEOUT``; reusable-workflow calls cannot set their own timeout;
 - every ``uses:`` names an action or workflow at a full commit SHA;
 - every ``actions/checkout`` step sets ``persist-credentials: false``;
+- no workflow runs on ``pull_request_target``, which GitHub blocks by default
+  on public repositories and which would run with the base branch's token;
 - the required check runs on ``pull_request`` and ``push`` without path filters,
   on pull requests to any base and on pushes to exactly ``main`` and
   ``release/**``, and its job has no ``if:`` condition and keeps its check name.
@@ -109,6 +111,8 @@ def check(name: str, workflow: Mapping[Any, Any]) -> list[str]:
         found.append(f"{name}: top-level permissions must be an explicit read-only mapping")
     elif top:
         found.append(f"{name}: top-level permissions grant write: {', '.join(sorted(top))}")
+    if "pull_request_target" in triggers(workflow):
+        found.append(f"{name}: must not run on pull_request_target; use pull_request")
     jobs = workflow.get("jobs")
     if not isinstance(jobs, dict) or not jobs:
         return [*found, f"{name}: no jobs"]

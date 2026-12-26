@@ -91,6 +91,13 @@ workbook. The #180 entry adds the unvalidated prototype port for v0.2.0.
 
 ### Changed
 
+- *Pull request milestones* runs on `pull_request` instead of
+  `pull_request_target`, which GitHub blocks by default on public
+  repositories: from 2026-12-05 every pull-request run ended in a startup
+  failure, while the daily scan kept removing milestones. A pull request
+  from a fork is left to the scan. The `workflow-rules` gate now refuses
+  `pull_request_target` in any workflow (#268).
+
 - `tools\Build-CVA.cmd` builds the prototype workbook only from a clean
   checkout, to `build/K-CVA_Prototype-<sha7>.xlsm` or a chosen `.xlsm`, and
   never replaces a file. It compiles the project, checks the README buttons

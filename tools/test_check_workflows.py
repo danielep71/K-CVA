@@ -122,6 +122,15 @@ class RuleTests(unittest.TestCase):
         job = GOOD_JOB.replace("persist-credentials: false", "persist-credentials: 'false'")
         self.assertEqual(check("x.yml", workflow(job)), [])
 
+    def test_pull_request_target_is_refused(self) -> None:
+        # GitHub blocks pull_request_target on public repositories by default (#268).
+        message = "x.yml: must not run on pull_request_target; use pull_request"
+        for on in ("on:\n  pull_request_target:\n", "on: [push, pull_request_target]\n",
+                   "on: pull_request_target\n"):
+            with self.subTest(on=on):
+                self.assertIn(message, check("x.yml", workflow(GOOD_JOB, on=on)))
+        self.assertNotIn(message, check("x.yml", workflow(GOOD_JOB, on="on:\n  pull_request:\n")))
+
     def test_duplicate_keys_are_refused(self) -> None:
         with self.assertRaisesRegex(Exception, "duplicate key"):
             load("on: push\npermissions: {}\npermissions:\n  contents: write\njobs: {}\n")
