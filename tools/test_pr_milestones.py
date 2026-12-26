@@ -25,7 +25,7 @@ class FakeGitHub:
     def __init__(
         self, pulls: Any, issues: Any = (), *, read_only: Any = False, sticky: Any = False, unpersisted: Any = False
     ) -> None:
-        self.items = {pull["number"]: dict(pull, pull_request={}) for pull in pulls}
+        self.items: dict[int, dict[str, Any]] = {pull["number"]: dict(pull, pull_request={}) for pull in pulls}
         self.items.update({issue["number"]: dict(issue) for issue in issues})
         self.patches: list[int] = []
         self.requests: list[tuple[str, str]] = []
