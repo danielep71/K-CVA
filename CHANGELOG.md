@@ -72,6 +72,15 @@ Use only the categories an entry needs.
   tool paths exist. The integrity report states that Excel was not run; no
   gate builds a workbook or runs VBA (#183).
 
+- INSTALLATION.md gains an operator's guide to building and synchronising
+  the workbook: prerequisites, source authority, how to tell a stale
+  workbook from one edited in Excel, safe updates and rollback. The
+  [v0.2.0 closeout record](docs/evidence/v0.2.0-closeout.md) indexes the
+  evidence of the port and its tooling, their limits and the deferred
+  numerical and regulatory requirements. README and the directory guides
+  describe the unvalidated prototype instead of the setup-only baseline
+  (#184).
+
 - Retain the setup verification record and complete authenticated settings
   check (#20), with candidate-bound static checks, issue/evidence reconciliation
   and explicit host/platform limits. Record the accepted infrastructure

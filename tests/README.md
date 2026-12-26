@@ -1,12 +1,10 @@
 # Verification
 
-> Prototype port (#180): sources, template and tooling are now present. Earlier
-> setup-only absence statements below describe the v0.1.0 baseline. This port
-> provides no numerical or Excel acceptance. See the [porting record](../docs/prototype/PORTING.md).
-
-No numerical CVA test suite or product certification exists yet. This directory
-holds the deterministic regression scaffold (#10): the VBA harness, its
-neutral example suite and the test-case files. The
+No validated numerical CVA test suite or product certification exists yet.
+This directory holds the deterministic regression scaffold (#10): the VBA
+harness, its neutral example suite and the test-case files; and the
+prototype's own suite and intake cases (#180), which are unvalidated
+([cases](fixtures/prototype/README.md), [expected values](expected/prototype/README.md)). The
 [maintainer-supplied host report](../docs/evidence/excel-run-194e9cd.md) records
 a successful scaffold smoke test for #11. The repository tooling has its own tests in
 [tools/](../tools/README.md).
