@@ -11,6 +11,9 @@ and checks it without Excel:
   each with the Git blob id it has there and the SHA-256 of its bytes as a
   checkout holds them (VBA components with CRLF line ends, as .gitattributes
   checks them out; the other files as Git stores them);
+- the schema: one the checker knows and, when the commit holds
+  tools/Build-CVA.ps1, the one that script writes; it decides the steps
+  (schema 2 adds the date-window check of #277);
 - the steps: every build step and prototype check appears once, in the
   order the script writes them; they ran in order until the first failure
   and not after it; the build, prototype_checks and outcome lines agree with
@@ -36,14 +39,35 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "tools/vba-projects.json"
-SCHEMA = "k-cva-build/1"
-# As the record lists them: the build steps, then the prototype checks
-BUILD_STEPS = ("start-excel", "open-template", "save-as", "import", "thisworkbook", "compile",
-               "buttons", "save")
-PROTOTYPE_STEPS = ("prototype-assertions", "demo")
-# As the script runs them: the workbook is saved after the prototype checks
-RUN_ORDER = ("start-excel", "open-template", "save-as", "import", "thisworkbook", "compile",
-             "buttons", "prototype-assertions", "demo", "save")
+SCRIPT = "tools/Build-CVA.ps1"
+SCRIPT_SCHEMA = re.compile(r"schema=(k-cva-build/\d+)")
+
+
+@dataclass(frozen=True)
+class Layout:
+    """The steps of a record schema: as the record lists them (the build steps,
+    then the prototype checks) and as the script runs them (the workbook is
+    saved after the prototype checks)."""
+
+    build: tuple[str, ...]
+    prototype: tuple[str, ...]
+
+    @property
+    def run_order(self) -> tuple[str, ...]:
+        return self.build[:-1] + self.prototype + self.build[-1:]
+
+
+_BUILD = ("start-excel", "open-template", "save-as", "import", "thisworkbook", "compile",
+          "buttons", "save")
+LAYOUTS = {
+    "k-cva-build/1": Layout(_BUILD, ("prototype-assertions", "demo")),
+    # #277: the calculation-date check runs between the catalogue and the sample portfolio
+    "k-cva-build/2": Layout(_BUILD, ("prototype-assertions", "date-window", "demo")),
+}
+SCHEMA = "k-cva-build/2"
+BUILD_STEPS = LAYOUTS[SCHEMA].build
+PROTOTYPE_STEPS = LAYOUTS[SCHEMA].prototype
+RUN_ORDER = LAYOUTS[SCHEMA].run_order
 RESULTS = ("PASS", "FAIL", "NOT_RUN")
 REQUIRED = ("schema", "built_at", "source_commit", "source_clean", "configuration",
             "destination", "simulated_failure", "excel_build", "excel_bitness", "excel_os",
@@ -53,6 +77,7 @@ HOST_FIELDS = ("excel_build", "excel_bitness", "windows")
 # with CRLF; the manifest (eol=lf) and the template (binary) as Git stores them.
 CRLF_SUFFIXES = (".bas", ".cls", ".frm")
 ASSERTIONS = re.compile(r"^(\d+)/(\d+) TestCatalogue rows PASS$")
+DATES = re.compile(r"^(\d+)/(\d+) calculation dates as expected: \S")
 
 
 @dataclass
@@ -148,46 +173,50 @@ def check_files(root: Path, commit: str, record: Record, findings: list[str]) ->
                             f"of its checkout at {commit}")
 
 
-def check_steps(record: Record, findings: list[str]) -> dict[str, str]:
+def check_steps(record: Record, findings: list[str], layout: Layout) -> dict[str, str]:
     """The result of each step, after checking their order and consistency."""
     names = [step.get("step", "") for step in record.steps]
-    if names != list(BUILD_STEPS + PROTOTYPE_STEPS):
+    if names != list(layout.build + layout.prototype):
         findings.append(f"the steps are {', '.join(names) or 'none'}, not "
-                        f"{', '.join(BUILD_STEPS + PROTOTYPE_STEPS)}")
+                        f"{', '.join(layout.build + layout.prototype)}")
     results: dict[str, str] = {}
     for step in record.steps:
         name, result = step.get("step", ""), step.get("result", "")
         if result not in RESULTS:
             findings.append(f"step {name}: result {result!r} is not one of {', '.join(RESULTS)}")
-        group = "prototype-check" if name in PROTOTYPE_STEPS else "build"
+        group = "prototype-check" if name in layout.prototype else "build"
         if step.get("group") != group:
             findings.append(f"step {name}: group {step.get('group')!r} is not {group}")
         results[name] = result
-    failed = [name for name in RUN_ORDER if results.get(name) == "FAIL"]
+    run_order = layout.run_order
+    failed = [name for name in run_order if results.get(name) == "FAIL"]
     if len(failed) > 1:
         findings.append(f"more than one step failed: {', '.join(failed)}")
-    stop = RUN_ORDER.index(failed[0]) if failed else len(RUN_ORDER)
-    skipped = [name for name in RUN_ORDER[:stop] if results.get(name, "NOT_RUN") != "PASS"]
+    stop = run_order.index(failed[0]) if failed else len(run_order)
+    skipped = [name for name in run_order[:stop] if results.get(name, "NOT_RUN") != "PASS"]
     if skipped:
         where = f"before the failed step {failed[0]}" if failed else "although no step failed"
         findings.append(f"steps that did not pass {where}: {', '.join(skipped)}")
-    after = [name for name in RUN_ORDER[stop + 1:] if results.get(name, "NOT_RUN") != "NOT_RUN"]
+    after = [name for name in run_order[stop + 1:] if results.get(name, "NOT_RUN") != "NOT_RUN"]
     if after:
         findings.append(f"steps that ran after the failed step {failed[0]}: {', '.join(after)}")
-    detail = next((step.get("detail", "") for step in record.steps
-                   if step.get("step") == "prototype-assertions"), "")
-    if results.get("prototype-assertions") == "PASS":
-        counted = ASSERTIONS.match(detail)
+    for name, pattern in (("prototype-assertions", ASSERTIONS), ("date-window", DATES)):
+        if name not in layout.prototype or results.get(name) != "PASS":
+            continue
+        detail = next((step.get("detail", "") for step in record.steps
+                       if step.get("step") == name), "")
+        counted = pattern.match(detail)
         if not counted or counted.group(1) != counted.group(2):
-            findings.append(f"prototype-assertions passed with detail {detail!r}")
+            findings.append(f"{name} passed with detail {detail!r}")
     return results
 
 
-def check_outcome(record: Record, results: dict[str, str], findings: list[str]) -> None:
+def check_outcome(record: Record, results: dict[str, str], findings: list[str],
+                  layout: Layout) -> None:
     values = record.values
-    failed = [name for name in RUN_ORDER if results.get(name) == "FAIL"]
-    build = "PASS" if all(results.get(name) == "PASS" for name in BUILD_STEPS) else "FAIL"
-    checks = "PASS" if all(results.get(name) == "PASS" for name in PROTOTYPE_STEPS) else "FAIL"
+    failed = [name for name in layout.run_order if results.get(name) == "FAIL"]
+    build = "PASS" if all(results.get(name) == "PASS" for name in layout.build) else "FAIL"
+    checks = "PASS" if all(results.get(name) == "PASS" for name in layout.prototype) else "FAIL"
     if values.get("build") != build:
         findings.append(f"build is {values.get('build')!r}, but its steps give {build}")
     if values.get("prototype_checks", "").split(";")[0] != checks:
@@ -224,18 +253,30 @@ def check(root: Path, commit: str, path: Path) -> list[str]:
     record = parse(text, findings)
     values = record.values
     findings += [f"{key} is missing" for key in REQUIRED if key not in values]
-    if values.get("schema", SCHEMA) != SCHEMA:
-        findings.append(f"schema is {values['schema']!r}, not {SCHEMA}")
+    schema = values.get("schema", SCHEMA)
+    if schema not in LAYOUTS:
+        findings.append(f"schema is {schema!r}, not one of {', '.join(LAYOUTS)}")
+        schema = SCHEMA
+    else:
+        try:
+            written = SCRIPT_SCHEMA.search(git(root, "show", f"{commit}:{SCRIPT}").decode(
+                "utf-8", errors="replace"))
+        except RuntimeError:
+            written = None  # the commit has no build script to compare with
+        if written and written.group(1) != schema:
+            findings.append(f"schema is {schema}, but {SCRIPT} at {commit} writes "
+                            f"{written.group(1)}")
+    layout = LAYOUTS[schema]
     if values.get("source_commit", commit) != commit:
         findings.append(f"source_commit is {values['source_commit']}, not {commit}")
     if values.get("source_clean", "yes") != "yes":
         findings.append("the build did not run from a clean checkout")
     check_files(root, commit, record, findings)
-    results = check_steps(record, findings)
+    results = check_steps(record, findings, layout)
     if results.get("start-excel") == "PASS":
         findings += [f"{key} is empty although Excel started" for key in HOST_FIELDS
                      if key in values and not values[key]]
-    check_outcome(record, results, findings)
+    check_outcome(record, results, findings, layout)
     return findings
 
 
