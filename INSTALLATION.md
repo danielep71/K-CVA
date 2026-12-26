@@ -1,13 +1,13 @@
 # Developer setup and VBA import/export
 
-> Prototype port (#180): sources, template and tooling are now present. Earlier
-> setup-only absence statements below describe the v0.1.0 baseline. This port
-> provides no numerical or Excel acceptance. See the [porting record](docs/prototype/PORTING.md).
-
-**Setup only:** no production VBA component, template or workbook exists yet;
-tests/modules holds the test harness and its neutral example suite (#10). The
-procedures below define the convention for components. The scaffold was imported,
-compiled and run on the [recorded Excel host](#tested-environments) for #11.
+The repository holds the **unvalidated prototype** ported under #180: its
+VBA source, the macro-free source template and the scripts that build a
+workbook from them and keep a workbook and the source in step (#181, #182).
+[Building and synchronising the workbook](#building-and-synchronising-the-workbook)
+is the usual route; the manual [import](#importing-vba-into-excel) and
+[export](#exporting-changes) below remain for hosts where the scripts cannot
+run. tests/modules holds the test harness, its neutral example suite (#10) and
+the prototype's suites. No calculation is numerically or regulatorily validated.
 Contribution rules are in [CONTRIBUTING.md](CONTRIBUTING.md); portable CI is documented in
 [docs/CI.md](docs/CI.md).
 
@@ -35,6 +35,7 @@ and never touches the macro-security level.
 | Tested environment | Commit | Evidence |
 | --- | --- | --- |
 | Windows 11 Enterprise 25H2, OS build 26200.9711; Excel 16.0 build 20430, 64-bit, VBA7 | `194e9cd322b5a86a58bf54e025d931b17cc13276` | [Maintainer-supplied compile and scaffold-run PASS](docs/evidence/excel-run-194e9cd.md) (#11); no CVA calculation validation |
+| Windows 11 Enterprise 25H2; Excel 16.0.20527.20194, 64-bit, it-IT | `ea57d09` (#181), `0d51ed2` (#182) | Maintainer-supplied build runs ([#181](https://github.com/danielep71/K-CVA/issues/181)) and the 14 export and synchronisation checks ([#182](https://github.com/danielep71/K-CVA/issues/182)), recorded in their issues; the prototype's checks certify no calculation |
 
 ## Obtain an exact source revision
 
@@ -63,7 +64,8 @@ conversion, even though archives retain configuration. Do not mix revisions.
 | Git | Any current release | Checkout with the repository's line-ending rules |
 | Python | 3.12.14 (the CI baseline) | `tools/check_repository.py` and its checks; the hash-locked packages in [tools/requirements.txt](tools/requirements.txt) |
 | Node.js | 24.22.1 (the CI baseline) | Label scripts and their self-tests; built-in modules only |
-| Microsoft 365 Excel, Windows, 64-bit | Tested scaffold: Excel 16.0 build 20430 (#11) | Importing, compiling and running VBA ([host policy](#host-policy)) |
+| Microsoft 365 Excel, Windows, 64-bit | Tested: Excel 16.0 build 20430 (#11); 16.0.20527.20194 (#181, #182) | Importing, compiling and running VBA ([host policy](#host-policy)) |
+| Windows PowerShell | 5.1, as shipped with Windows | The build, export and synchronisation scripts in `tools\` |
 
 Install the locked Python packages once, preferably in a virtual
 environment; no npm package is installed. The first run downloads actionlint
@@ -86,15 +88,19 @@ Where evidence goes:
 | --- | --- |
 | Repository checks: one log per check and a JSON report with the checkout commit, tracked-file hashes and tool versions | `test-results/integrity/` (ignored, not committed); CI uploads it as an artifact kept 30 days |
 | Harness log | The Immediate window, or `TEST_Harness.SaveLog` to `test-results/` or a folder outside the checkout ([running the harness](#running-the-harness)) |
+| Workbook build: the workbook and its `.build.txt` record | `build/` (ignored, not committed), or the destination given; `check_build_evidence.py` checks the record ([building](#building-and-synchronising-the-workbook)) |
+| Export and synchronisation: the exported modules with `export-manifest.json` and `drift.txt`; the `.vba-sync-<timestamp>.txt` record | `test-results/vba-export-...` or the folder given; the record beside the workbook |
 | Excel run: the three logs, the exported modules and `host.txt` | An evidence folder such as `test-results/excel-run/` (ignored, not committed); the `check_excel_run.py` report is copied into the issue or pull request ([recording an Excel run](#recording-an-excel-run)) |
 | Retained, reviewed test evidence tied to a commit | `tests/evidence/` |
 | Setup audits and retained operator-report summaries | `docs/evidence/` |
 
 ## Importing VBA into Excel
 
-1. Create a disposable blank workbook, or use an explicitly approved future
-   macro-free source template. Save an .xlsm outside the checkout or under
-   test-results/. No template exception is currently approved.
+1. For the prototype, prefer the [build script](#building-and-synchronising-the-workbook).
+   By hand, open the approved macro-free source template
+   `src/workbook/CVA_Template.xlsx` (#180), or a disposable blank workbook for
+   the harness alone, and save it as an .xlsm under build/ or test-results/
+   or outside the checkout.
 2. Open the VBE (Alt+F11), select that workbook's project and check references.
    Confirm the target workbook explicitly; never rely on whichever is active.
 3. Import .bas/.cls components from src/core, src/classes and src/modules,
@@ -122,6 +128,11 @@ model. Enable execution only through approved organizational controls.
 
 ## Exporting changes
 
+For a workbook built from `tools/vba-projects.json`, use
+`tools\Export-KCVA-VBA.cmd -WorkbookPath <workbook> -WriteSource`
+([building and synchronising](#building-and-synchronising-the-workbook)): it
+does the steps below and refuses to overwrite local changes. By hand:
+
 Export changed components into a temporary directory first. Preserve their VBE
 headers and metadata; verify filename stems against Attribute VB_Name.
 For document modules, export the existing component as .cls for comparison,
@@ -145,6 +156,129 @@ correctness. See [CI coverage and prerequisites](docs/CI.md). The
 are not compilation. Required-check and strict up-to-date enforcement are
 configured under #12 and were demonstrated under #13
 ([demonstrated enforcement](docs/GOVERNANCE.md#demonstrated-enforcement)).
+
+<a id="building-and-synchronising-the-workbook"></a>
+
+## Building and synchronising the workbook
+
+The scripts in `tools\` build the prototype workbook from a commit, report how
+a workbook differs from a commit and bring a workbook to a commit. Their
+rules and records are in the [porting record](docs/prototype/PORTING.md); this
+section is the operator's guide. They work on the "prototype" configuration
+of [tools/vba-projects.json](tools/vba-projects.json), which lists the template
+and the components a workbook holds.
+
+### Prerequisites
+
+| Prerequisite | Why |
+| --- | --- |
+| Windows desktop Excel, 64-bit ([host policy](#host-policy)) | The scripts drive Excel through COM. Excel for the web, Mac or mobile cannot build or run the workbook |
+| *Trust access to the VBA project object model* on (**File → Options → Trust Center → Trust Center Settings → Macro Settings**) | Importing and exporting VBA through COM needs it. The scripts never change it, nor the macro-security level; turn it off again afterwards if your policy asks. Ordinary use of a built workbook does not need it |
+| Git and Python 3.12 or later on `PATH`; Windows PowerShell 5.1 | The scripts read the source from Git and use `tools/vba_sync.py` and `tools/check_build_evidence.py` |
+| A clean checkout of the commit to build from or compare with (`git status --short` prints nothing) | The build and the synchronisation refuse local changes, so the result is that commit's source |
+| The workbook closed in every Excel window | A workbook open in Excel may hold unsaved changes; the scripts refuse it |
+
+Each script prints its outcome and exits with 0 (done), 1 (failed or
+drift found) or 2 (refused, nothing changed). The `.cmd` launchers keep the
+window open; the `.ps1` scripts take the same arguments.
+
+### Source authority
+
+The source tree at a commit is authoritative: the `.bas` and `.cls` files
+listed in `tools/vba-projects.json` and the template
+`src/workbook/CVA_Template.xlsx`. A workbook is a build output. It is never
+committed, and a change made in a workbook is not part of K-CVA until it has
+been exported, reviewed and merged ([exporting changes](#exporting-changes)).
+The template holds the sheets and no VBA; the VBA comes only from the source
+files.
+
+### Building a workbook
+
+```text
+git switch --detach <commit>
+git status --short
+tools\Build-CVA.cmd
+python tools\check_build_evidence.py build\K-CVA_Prototype-<sha7>.build.txt
+```
+
+The build writes `build\K-CVA_Prototype-<sha7>.xlsm`, named after the
+commit, or the `.xlsm` given with `-Destination`, and never replaces a file.
+It compiles the project, checks the README buttons, runs the prototype's own
+checks and records every step, with the commit and the hash of every file it
+used, in the `.build.txt` record beside the workbook; a failed build removes
+the partial workbook and still writes the record. `check_build_evidence.py`
+checks the record against the commit without Excel.
+
+### Is a workbook current?
+
+The name and the build record say which commit a workbook was built from,
+not what it holds now: it may have been edited in Excel since. To see what
+it holds, export it against a commit:
+
+```text
+git switch --detach <commit>
+tools\Export-KCVA-VBA.cmd -WorkbookPath <workbook>
+```
+
+The workbook is opened read-only and never written. The report, also saved
+as `drift.txt` in the export folder, names `source_commit`, the workbook's
+SHA-256 and code name, and then:
+
+| Result | Meaning |
+| --- | --- |
+| `RESULT=MATCH` (exit 0) | Its VBA equals that commit's source: current with respect to that commit |
+| `RESULT=DRIFT` (exit 1) | Components `added=` in the workbook, `removed=` from it or `changed=`, with the first differing line of each |
+| `REFUSED` (exit 2) | Not a workbook of the configuration, open in Excel, or an output folder in use |
+
+To tell a **stale** workbook from one **edited in Excel**, export it against
+the commit its build record names, then against the current one: `MATCH`
+against its own commit and `DRIFT` against the current one means stale, to be
+rebuilt or synchronised; `DRIFT` against its own commit means it was edited
+in Excel, and those edits are lost on synchronisation unless exported first.
+Only VBA is compared: sheet contents and inputs are not.
+
+### Updating a workbook safely
+
+- **Rebuild** when the workbook holds nothing worth keeping: build a new one
+  from the new commit. The old file is untouched; inputs typed into it must
+  be entered again.
+- **Keep edits made in Excel** by exporting them first, with
+  `-WriteSource`, into a clean checkout on a task branch; review and commit
+  them as any other change.
+- **Synchronise in place**, keeping the sheets and their inputs: close the
+  workbook, check out the target commit cleanly and run
+
+  ```text
+  tools\Sync-KCVA-VBA.cmd -WorkbookPath <workbook>
+  ```
+
+  It imports missing modules, replaces changed ones and the workbook's own
+  document module, keeps modules the configuration does not list
+  (`-RemoveUnlisted` removes them) and leaves the sheets alone. It compiles
+  and verifies the result against the source before saving, and saves only
+  when something changed. Inside the checkout it accepts only workbooks
+  under `build\` or `test-results\`, and it refuses a read-only file. The
+  record `<stem>.vba-sync-<timestamp>.txt` beside the workbook lists the
+  commit, the SHA-256 before and after, each change and each step.
+
+| Outcome | Exit | The workbook |
+| --- | --- | --- |
+| `SYNCHRONISED` | 0 | Saved with the commit's VBA; the copy is removed |
+| `NO_CHANGE` | 0 | Already matched; not written |
+| `FAIL` | 1 | As it was: closed without saving, or restored from the copy `<stem>.pre-vba-sync.<timestamp>.xlsm`, which is kept with the record |
+| `REFUSED` | 2 | Untouched; the reason is printed |
+
+### Rolling back
+
+- **After a failure** the workbook is already as it was; the record says
+  `workbook_state=unchanged` or `restored from the copy`. If it ever says
+  `NOT restored`, copy the kept `<stem>.pre-vba-sync.<timestamp>.xlsm` back
+  over the workbook.
+- **After a success** the synchronisation removes its copy. To be able to
+  return to the workbook as it was, copy it yourself before synchronising.
+  To return to an earlier source, check out that commit and synchronise
+  again, or build from it.
+- A built workbook is never overwritten, so an earlier build stays as it was.
 
 <a id="running-the-harness"></a>
 

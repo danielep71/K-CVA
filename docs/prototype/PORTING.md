@@ -81,12 +81,22 @@ constitute numerical acceptance for v0.2.0.
 The macro-free template still contains its original package instructions;
 use the repository instructions linked here for relocated paths.
 
-Native Excel, VBA compilation/execution, COM execution and UI/event behavior
-were not run in this Linux environment. The earlier setup harness evidence
-does not cover these newly ported modules. See [validation notes](VALIDATION.md)
-for the original pending host checks. Final check results belong in the task PR.
+The intake port (#180) was prepared without Excel. Since then the maintainer
+has built the workbook and run the export and synchronisation scenarios in
+Excel ([#181](https://github.com/danielep71/K-CVA/issues/181),
+[#182](https://github.com/danielep71/K-CVA/issues/182);
+[tested environments](../../INSTALLATION.md#tested-environments)), and the
+v0.2.0 closeout repeats a build and synchronisation from a clean checkout
+([closeout record](../evidence/v0.2.0-closeout.md)). None of these runs
+validates a calculation. The manual workbook checks of the
+[validation notes](VALIDATION.md) (input-change invalidation, table extension,
+events, reopening) have not been recorded.
 
 ## Synchronising VBA with a workbook
+
+The operator's guide, with prerequisites, source authority, how to tell a
+stale workbook and how to update and roll back, is in
+[INSTALLATION.md](../../INSTALLATION.md#building-and-synchronising-the-workbook).
 
 The source tree stays authoritative. Three scripts move VBA between it and a
 workbook of the "prototype" configuration of `tools/vba-projects.json`, on a

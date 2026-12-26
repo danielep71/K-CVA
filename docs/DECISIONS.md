@@ -1,13 +1,12 @@
 # Scope and architecture decisions
 
-> Prototype port (#180): sources, template and tooling are now present. Earlier
-> setup-only absence statements below describe the v0.1.0 baseline. This port
-> provides no numerical or Excel acceptance. See the [porting record](prototype/PORTING.md).
-
 Decisions for issue [#3](https://github.com/danielep71/K-CVA/issues/3),
 recorded 2026-10-24. This register distinguishes confirmed product choices,
 accepted architecture conventions, and unresolved methodology choices.
 No formula or regulatory applicability is established by this document.
+The unvalidated prototype ported under #180 implements a BA-CVA calculation
+([porting record](prototype/PORTING.md)); it settles none of the open
+decisions below.
 
 | ID | Decision | Status and evidence |
 | --- | --- | --- |

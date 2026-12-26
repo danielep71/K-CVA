@@ -1,5 +1,7 @@
 # v0.1.0 closeout
 
+The v0.2.0 milestone has its own [closeout record](evidence/v0.2.0-closeout.md).
+
 The checklist and evidence index for closing the milestone
 [v0.1.0 - Repo setup](https://github.com/danielep71/K-CVA/milestone/1).
 Prepared by #17; audits by #18/#19; verification record assembled by #20

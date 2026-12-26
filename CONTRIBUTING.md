@@ -1,9 +1,5 @@
 # Contributing to K-CVA
 
-> Prototype port (#180): sources, template and tooling are now present. Earlier
-> setup-only absence statements below describe the v0.1.0 baseline. This port
-> provides no numerical or Excel acceptance. See the [porting record](docs/prototype/PORTING.md).
-
 Participation follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 K-CVA has one maintainer, who decides scope, priorities and what is
@@ -11,9 +7,10 @@ integrated ([docs/GOVERNANCE.md](docs/GOVERNANCE.md#ownership-and-scope)).
 The repository is public (verified on 2026-10-28). Every change starts from
 an issue and arrives through a pull request.
 
-The repository is in **setup**: there is no calculation engine, workbook or
-validated method yet ([README.md](README.md)). Contributions today are to the
-setup itself: tooling, tests, documentation and governance.
+The repository holds an **unvalidated prototype** (#180) and the tooling that
+builds, exports and synchronises its workbook (#181 to #183); no method is
+validated yet ([README.md](README.md)). Contributions today are to the
+tooling, tests, documentation and governance.
 
 Never disclose a suspected vulnerability in an issue or pull request; follow
 [SECURITY.md](SECURITY.md).
