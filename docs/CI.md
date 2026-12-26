@@ -277,6 +277,7 @@ error, so a later key cannot silently replace an earlier one.
 | Every job sets `timeout-minutes` from 1 to 60, except one that calls a reusable workflow, which cannot | A stuck job cannot run for GitHub's default six hours |
 | Every `uses:` names an action or reusable workflow at a full 40-character commit SHA | Tags and branches can move |
 | Every `actions/checkout` step sets `persist-credentials: false` | The token is not left in the checkout for later steps |
+| No workflow runs on `pull_request_target` | GitHub blocks it by default on public repositories, and it runs with the base branch's token; `pull_request` is used instead (#268) |
 | `repository-integrity.yml` runs on `pull_request` and `push` without `paths` or `paths-ignore`, its job `integrity` has no `if:` and keeps the name `Repository integrity` | The required check must report on every pull request and push it protects |
 | That workflow's `pull_request` has no branch filter, and its `push` lists exactly `main` and `release/**`, with no other pattern (a negation included) and no `branches-ignore` | Every pull request gets the check, a stacked one included; a task-branch push would repeat the run its pull request makes on the same head. Skipping the job with `if:` instead would not work: a skipped run of the required check counts as passing |
 
@@ -326,12 +327,19 @@ on GitHub with a reason, and record either disposition in
 Milestones belong to issues only. The *Pull request milestones* workflow
 (`.github/workflows/pr-milestones.yml`) enforces it:
 
-- **Triggers:** PR opened/reopened/edited/milestoned events, a daily scan,
-  manual dispatch, and a workflow-file change on the default branch.
+- **Triggers:** PR opened/reopened/edited/milestoned events on `pull_request`,
+  a daily scan, manual dispatch, and a workflow-file change on the default
+  branch. It does not use `pull_request_target`, which GitHub blocks by
+  default on public repositories: from 2026-12-05 every pull-request run of
+  that trigger ended in a startup failure (#268). A pull request from a fork
+  is skipped and left to the daily scan.
 - **Action:** remove milestones only from verified pull requests, then read
   them again to verify the removal persisted. The summary lists each removal.
-- **Safety:** trusted inline code only; no PR checkout or code execution.
-  Permissions are `issues: read` and `pull-requests: write`. A read-only token
+- **Safety:** inline code only; no PR checkout or code execution. On a
+  pull-request event the workflow file is the one the pull request's merge
+  commit holds, so only pull requests from this repository, whose authors can
+  already push to it, run the job. Permissions are `issues: read` and
+  `pull-requests: write`. A read-only token
   on a PR event produces a warning, leaving cleanup to the daily/manual scan;
   a scan failure still fails the workflow.
 - **Tests:** `tools/test_pr_milestones.py` exercises pagination, refusal to
