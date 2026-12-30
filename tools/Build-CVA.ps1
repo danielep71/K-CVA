@@ -20,8 +20,11 @@
     5. Runs M_Main.InstallButtons and checks each listed button: it exists,
        its OnAction calls the listed macro of this workbook, and that macro
        exists in the project.
-    6. Runs the checks kept from the prototype: TEST_Prototype.RunPrototypeTests
-       (TestCatalogue rows 7 to 28 must read PASS) and the sample portfolio
+    6. Runs the prototype checks: TEST_Prototype.RunPrototypeTests
+       (TestCatalogue rows 7 to 28 must read PASS), the calculation-date check
+       added by #277 (Params!E7 set to 2024-12-31 must be refused with error
+       vbObjectError + 2049, and 2025-01-01 and 2027-06-30 must calculate the
+       sample portfolio; the date is then restored) and the sample portfolio
        (Results!E10). They are smoke checks of the prototype, recorded apart
        from the build steps; they are not numerical validation or
        certification.
@@ -50,7 +53,7 @@
 .PARAMETER SimulateFailure
     Makes one step fail as it starts, to show the failure path and the
     cleanup: start-excel, open-template, save-as, import, thisworkbook,
-    compile, buttons, prototype-assertions, demo or save. The record marks
+    compile, buttons, prototype-assertions, date-window, demo or save. The record marks
     the run as simulated.
 
 .EXAMPLE
@@ -63,7 +66,7 @@
 param(
     [string]$Destination = '',
     [ValidateSet('none', 'start-excel', 'open-template', 'save-as', 'import', 'thisworkbook',
-                 'compile', 'buttons', 'prototype-assertions', 'demo', 'save')]
+                 'compile', 'buttons', 'prototype-assertions', 'date-window', 'demo', 'save')]
     [string]$SimulateFailure = 'none'
 )
 
@@ -76,6 +79,14 @@ $manifestPath = 'tools/vba-projects.json'
 $demoExpected = 553046.9653865349
 $demoTolerance = 0.000001
 $catalogueRows = 7..28
+# The calculation dates M_Main.CheckParameters must refuse or accept (#277):
+# the registered CRR applies from 2025-01-01 with no end date registered.
+$dateCases = @(
+    @{ Date = [datetime]::new(2024, 12, 31); Accepted = $false },
+    @{ Date = [datetime]::new(2025, 1, 1); Accepted = $true },
+    @{ Date = [datetime]::new(2027, 6, 30); Accepted = $true }
+)
+$dateRefusal = -2147219455  # vbObjectError + 2049
 
 function Get-RegistryValue {
     param([string]$Path, [string]$Name)
@@ -247,7 +258,7 @@ if (Test-Inside $target $repoRoot) {
 # --- The record ------------------------------------------------------------------
 
 $lines = New-Object System.Collections.Generic.List[string]
-$lines.Add('schema=k-cva-build/1')
+$lines.Add('schema=k-cva-build/2')
 $lines.Add("built_at=$(Get-Date -Format 'yyyy-MM-ddTHH:mm:sszzz')")
 $lines.Add("source_commit=$commit")
 $lines.Add('source_clean=yes')
@@ -284,6 +295,7 @@ $excelBuild = ''
 $excelBitness = ''
 $excelSystem = ''
 $assertionDetail = ''
+$dateDetail = ''
 $demoDetail = ''
 $buttonDetail = ''
 
@@ -397,6 +409,33 @@ try {
     if ($failed.Count -gt 0) { throw "TestCatalogue rows not PASS: $($failed -join ', ')." }
     Complete-Step
 
+    Start-Step 'date-window'
+    $params = $book.Worksheets.Item('Params')
+    $originalDate = $params.Range('E7').Value2
+    $dateInvariant = [System.Globalization.CultureInfo]::InvariantCulture
+    $dateResults = @()
+    try {
+        foreach ($case in $dateCases) {
+            $label = $case.Date.ToString('yyyy-MM-dd', $dateInvariant)
+            $params.Range('E7').Value2 = $case.Date.ToOADate()
+            $status = [string]$excel.Run($macroPrefix + 'M_Main.RunCVA_Silent')
+            if ($case.Accepted) {
+                if ($status -ne 'OK') { throw "Calculation date $label was refused: $status" }
+                $capital = [double]$book.Worksheets.Item('Results').Range('E10').Value2
+                if ([math]::Abs($capital - $demoExpected) -gt $demoTolerance) { throw "Calculation date $label gives $capital." }
+                $dateResults += "$label calculated"
+            } else {
+                $code = $book.Worksheets.Item('Checks').Range('D7').Value2
+                if ($status -eq 'OK' -or [double]$code -ne $dateRefusal) { throw "Calculation date $label was not refused with error $dateRefusal`: $status" }
+                $dateResults += "$label refused with error $dateRefusal"
+            }
+        }
+    } finally {
+        $params.Range('E7').Value2 = $originalDate
+    }
+    $dateDetail = "$($dateResults.Count)/$($dateCases.Count) calculation dates as expected: " + ($dateResults -join ', ')
+    Complete-Step
+
     Start-Step 'demo'
     $runStatus = [string]$excel.Run($macroPrefix + 'M_Main.RunCVA_Silent')
     if ($runStatus -ne 'OK') { throw "M_Main.RunCVA_Silent returned: $runStatus" }
@@ -423,7 +462,7 @@ try {
 # --- Outcome ---------------------------------------------------------------------
 
 $buildSteps = @('start-excel', 'open-template', 'save-as', 'import', 'thisworkbook', 'compile', 'buttons', 'save')
-$prototypeSteps = @('prototype-assertions', 'demo')
+$prototypeSteps = @('prototype-assertions', 'date-window', 'demo')
 $workbookState = 'kept'
 if ($failure) {
     $results[$current] = 'FAIL'
@@ -442,6 +481,7 @@ foreach ($step in $buildSteps + $prototypeSteps) {
     $detail = switch ($step) {
         'buttons' { $buttonDetail }
         'prototype-assertions' { $assertionDetail }
+        'date-window' { $dateDetail }
         'demo' { $demoDetail }
         default { '' }
     }
