@@ -83,8 +83,11 @@ entries into `## [X.Y.Z] - YYYY-MM-DD` and add its link reference,
 `[X.Y.Z]: https://github.com/danielep71/K-CVA/releases/tag/vX.Y.Z`.
 Keep an empty `## [Unreleased]` section, with its link reference changed to
 `https://github.com/danielep71/K-CVA/compare/vX.Y.Z...HEAD`. Create or
-update `VERSION` to `X.Y.Z` in the same pull request. Update the *Current
-status* table above.
+update `VERSION` to `X.Y.Z` in the same pull request, and the version line of
+the workbook template, `Cover!C5`, to `K-CVA   ·   VERSION X.Y.Z`: the
+`workbook-layout` gate fails while the two differ
+([docs/workbook](docs/workbook/README.md#frame-and-title-block)). Update the
+*Current status* table above.
 
 ### 2. Integrate into `main` and freeze the candidate
 

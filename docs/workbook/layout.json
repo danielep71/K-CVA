@@ -109,7 +109,7 @@
       "section": "Start",
       "role": "Instructions",
       "title_block": false,
-      "added_by": 247,
+      "version_cell": "C5",
       "unlocked": [
         "Cover_Entity",
         "Cover_Classification"
@@ -120,7 +120,6 @@
       "name": "Home",
       "section": "Start",
       "role": "Instructions",
-      "added_by": 247,
       "purpose": "What K-CVA does, how to run it and a link to every sheet"
     },
     {
@@ -531,35 +530,6 @@
   ],
   "departures": [
     {
-      "rule": "order",
-      "sheets": [
-        "(workbook)"
-      ],
-      "issue": 247,
-      "reason": "README comes first; it moves to the end as the reference sheet, after Cover and Home are added"
-    },
-    {
-      "rule": "tab-color",
-      "sheets": [
-        "README",
-        "Params",
-        "Counterparties",
-        "NettingSets",
-        "SingleNameHedges",
-        "IndexHedges",
-        "IndexConstituents",
-        "Results",
-        "CounterpartyCalc",
-        "NettingSetCalc",
-        "HedgeCalc",
-        "IndexCalc",
-        "Checks",
-        "TestCatalogue"
-      ],
-      "issue": 247,
-      "reason": "Only README and Results have a tab colour, 265A99; every sheet takes the colour of its role"
-    },
-    {
       "rule": "font",
       "sheets": [
         "(workbook)"
@@ -578,7 +548,6 @@
     {
       "rule": "zoom",
       "sheets": [
-        "README",
         "Params",
         "Counterparties",
         "NettingSets",
@@ -599,7 +568,6 @@
     {
       "rule": "frame",
       "sheets": [
-        "README",
         "Params",
         "Counterparties",
         "NettingSets",
@@ -620,7 +588,6 @@
     {
       "rule": "title-block",
       "sheets": [
-        "README",
         "Params",
         "Counterparties",
         "NettingSets",
@@ -729,7 +696,6 @@
       "rule": "protection",
       "sheets": [
         "(workbook)",
-        "README",
         "Params",
         "Counterparties",
         "NettingSets",

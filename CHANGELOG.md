@@ -97,13 +97,28 @@ Use only the categories an entry needs.
   the v0.3.0 issue that removes it, so the gate passes now and fails once a
   departure is gone and still listed. The template is unchanged (#246).
 
+- The workbook opens on a Cover: name, version line (`UNRELEASED` until a
+  version is prepared, which the `workbook-layout` gate enforces against
+  `VERSION`), the reporting date, currency, last run and own funds
+  requirement read live from Params and Results, links to Home and README,
+  and an Entity and a Classification cell left unlocked. A notice on the
+  Cover says that macros are disabled; the workbook hides it while macros run
+  and shows it again in every saved file. Home follows: what K-CVA calculates
+  and leaves out, the steps of a run, a link to every sheet with its role, and
+  the four buttons, which move there from README. README becomes the
+  reference sheet at the end: how to use, input conventions, methodology,
+  worksheet functions, scope and limitations, code and a reference card. The
+  sheets follow the order of the layout contract, with the tab colour of each
+  role; Cover and Home are protected without a password. The other sheets
+  are unchanged, and so are the formulas and results (#247).
+
 The 0.1.0 *Repo setup* baseline contained no CVA calculation, public API or
 workbook. The #180 entry adds the unvalidated prototype port for v0.2.0.
 
 ### Changed
 
 - The workbook template no longer calls the prototype's expected values
-  independent: `TestCatalogue!C3` and `README!D13` describe them as
+  independent: `TestCatalogue!C3` and the README sheet describe them as
   `illustrative`, the class the
   [test-case contract](docs/methodology/TEST_CASES.md#reference-classes)
   gives a value computed by the prototype's own script, and the prototype
@@ -129,7 +144,7 @@ workbook. The #180 entry adds the unvalidated prototype port for v0.2.0.
 
 - `tools\Build-CVA.cmd` builds the prototype workbook only from a clean
   checkout, to `build/K-CVA_Prototype-<sha7>.xlsm` or a chosen `.xlsm`, and
-  never replaces a file. It compiles the project, checks the README buttons
+  never replaces a file. It compiles the project, checks the Home buttons
   and records every step, with the source commit, the file hashes and the
   Excel host, in a `.build.txt` beside the workbook, even when the build
   fails; `tools/check_build_evidence.py` checks that record against the

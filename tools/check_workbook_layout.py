@@ -50,6 +50,7 @@ from vba_lexer import read_component, strip_code
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = "docs/workbook/layout.json"
 DOCUMENT = "docs/workbook/README.md"
+VERSION = "VERSION"
 WORKBOOK = "(workbook)"
 SOURCE = "(source)"
 
@@ -61,12 +62,12 @@ RID = f"{{{NS['r']}}}id"
 RULES = ("contract", "catalogue", "order", "visibility", "tab-color", "font", "vertical-alignment",
          "date-format", "gridlines", "zoom", "frozen-panes", "frame", "title-block", "merged-cells",
          "header-names", "header-style", "input-header-row", "input-columns", "input-range",
-         "named-cells", "protection", "unlocked-cells", "input-fill", "sheet-access")
+         "named-cells", "protection", "unlocked-cells", "input-fill", "sheet-access", "version")
 WORKBOOK_RULES = frozenset({"order", "font", "vertical-alignment"})
 KEYS = {"schema_version", "description", "template", "sections", "roles", "style",
         "calculation_modules", "issues", "sheets", "departures"}
 SHEET_KEYS = {"name", "family", "section", "role", "purpose", "title_block", "added_by", "hidden",
-              "headers", "unlocked", "input"}
+              "headers", "unlocked", "input", "version_cell"}
 KINDS = ("id", "text", "code", "flag", "amount", "maturity", "weight")
 COLOR = re.compile(r"^[0-9A-F]{6}$")
 NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*$")
@@ -437,6 +438,10 @@ def sheet_entry_findings(sheets: list[Any], sections: list[str], roles: dict[str
                                      all(isinstance(n, str) and (NAME.match(n) or RANGE.match(n))
                                          for n in sheet[key])):
                 findings.append(bad(f"{label}: {key} must list workbook names or cell ranges"))
+        if "version_cell" in sheet and not (isinstance(sheet["version_cell"], str) and
+                                            (area := parse_range(sheet["version_cell"])) is not None and
+                                            area[:2] == area[2:]):
+            findings.append(bad(f"{label}: version_cell must be one cell"))
         findings += input_spec_findings(label, sheet)
     positions = [sections.index(s["section"]) for s in sheets if isinstance(s, dict) and s.get("section") in sections]
     if positions != sorted(positions):
@@ -862,6 +867,25 @@ def access_findings(root: Path, modules: Sequence[str]) -> list[Finding]:
     return findings
 
 
+def version_findings(root: Path, contract: dict[str, Any], workbook: Workbook) -> list[Finding]:
+    """The version line names the newest prepared version, or UNRELEASED while there is no VERSION file."""
+    path = root / VERSION
+    version = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+    expected = f"K-CVA   \u00b7   VERSION {version}" if version else "K-CVA   \u00b7   UNRELEASED"
+    findings = []
+    for sheet in workbook.sheets:
+        entry = entry_for(contract, sheet.name)
+        if entry is None or "version_cell" not in entry:
+            continue
+        area = parse_range(entry["version_cell"]) or (3, 1, 3, 1)
+        text = cell_text(workbook, sheet.cells.get((area[1], area[0])))
+        if text != expected:
+            state = f"is {version}" if version else "does not exist"
+            findings.append(Finding("version", sheet.name, f"{entry['version_cell']} reads {text!r}, not "
+                                                           f"{expected!r} ({VERSION} {state})"))
+    return findings
+
+
 def template_findings(contract: dict[str, Any], workbook: Workbook) -> list[Finding]:
     findings = catalogue_findings(contract, workbook) + workbook_findings(contract, workbook)
     for sheet in workbook.sheets:
@@ -949,6 +973,7 @@ def check(root: Path, write: bool = False) -> tuple[list[Finding], list[Finding]
         return findings, [], 0
     workbook = read_workbook(root / contract["template"])
     found = template_findings(contract, workbook) + access_findings(root, contract["calculation_modules"])
+    found += version_findings(root, contract, workbook)
     failures, waived = apply_departures(contract, found)
     failures += document_findings(root, contract, write)
     return failures, waived, len(workbook.sheets)

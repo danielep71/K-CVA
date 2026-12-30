@@ -12,3 +12,16 @@ Private Sub Workbook_SheetChange(ByVal Sh As Object, ByVal Target As Range)
             M_Main.ClearOutputs
     End Select
 End Sub
+
+' Hide the Cover's macro notice while macros run; show it in every saved file (#247).
+Private Sub Workbook_Open()
+    M_Main.ShowCoverNotice False
+End Sub
+
+Private Sub Workbook_BeforeSave(ByVal SaveAsUI As Boolean, Cancel As Boolean)
+    M_Main.ShowCoverNotice True
+End Sub
+
+Private Sub Workbook_AfterSave(ByVal Success As Boolean)
+    M_Main.ShowCoverNotice False
+End Sub

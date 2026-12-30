@@ -8,12 +8,12 @@ K-CVA - Excel/VBA prototype - 8 November 2026
 3. Close the template if open. Commit or discard local changes, then run
    tools\Build-CVA.cmd. The script creates build/K-CVA_Prototype-<sha7>.xlsm,
    where <sha7> is the commit, from the modules listed in tools/vba-projects.json.
-   It compiles the project, checks the README buttons, runs 22 VBA regression
+   It compiles the project, checks the Home buttons, runs 22 VBA regression
    cases and the sample portfolio, and keeps the workbook only if every step
    passes. It never replaces an existing file. Either way it writes
    build/K-CVA_Prototype-<sha7>.build.txt, which records each step; check it with
    python tools/check_build_evidence.py build/K-CVA_Prototype-<sha7>.build.txt
-4. Open build/K-CVA_Prototype-<sha7>.xlsm and use the buttons on README.
+4. Open build/K-CVA_Prototype-<sha7>.xlsm and use the buttons on Home.
    Enable macros only after reviewing this package. You can turn off VBA
    project access after the build; ordinary calculation does not require it.
 
@@ -25,7 +25,7 @@ If your policy blocks PowerShell or automatic source import:
   Option Explicit from src/workbook/ThisWorkbook.cls into that module.
   Do not import it as a separate class.
 - Debug > Compile VBAProject. Run M_Main.InstallButtons, then Run tests
-  on README. All 22 cases should PASS. Run CVA for the sample portfolio.
+  on Home. All 22 cases should PASS. Run CVA for the sample portfolio.
 
 The included .xlsx is a macro-free template, not a standalone VBA workbook.
 Excel for iPhone, the web or Mac is not the build target; Windows desktop

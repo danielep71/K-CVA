@@ -4,7 +4,7 @@ Option Explicit
 ' STATE: ThisWorkbook output cells only. No Application setting changes.
 ' ERROR POLICY: Outputs are cleared first; failures are visible on Checks.
 ' Cleanup errors propagate; no failed operation is labelled successful.
-' UPDATED: 2026-12-26, calculation date window (#277).
+' UPDATED: 2026-12-30, buttons on Home and the Cover's macro notice (#247).
 ' Inputs and output contracts: docs/contracts/PROTOTYPE.md.
 
 Private Function ReadTable(ByVal SheetName As String) As Variant
@@ -148,16 +148,26 @@ Public Sub ValidateInputs()
 End Sub
 
 Public Sub InstallButtons()
+    ' Place the four command buttons on Home, under its title block (#247).
+    ' Home is protected without a password: it is unprotected for the change
+    ' and protected again, also when the change fails.
     Dim Sheet As Worksheet, Button As Shape, Item As Variant, i As Long
-    Dim MacroNames As Variant
-    Set Sheet = ThisWorkbook.Worksheets("README")
+    Dim MacroNames As Variant, Anchor As Range, Reprotect As Boolean
+    Dim Number As Long, Source As String, Description As String
+    Set Sheet = ThisWorkbook.Worksheets("Home")
+    Set Anchor = Sheet.Range("C4")
     MacroNames = Array("RunCVA", "ValidateInputs", "ClearOutputs", "RunPrototypeTests")
+    On Error GoTo Failed
+    If Sheet.ProtectContents Then
+        Sheet.Unprotect
+        Reprotect = True
+    End If
     For i = Sheet.Shapes.Count To 1 Step -1
         If Left$(Sheet.Shapes(i).Name, 11) = "CVA_Button_" Then Sheet.Shapes(i).Delete
     Next i
     i = 0
     For Each Item In Array("Run CVA", "Validate inputs", "Clear outputs", "Run tests")
-        Set Button = Sheet.Shapes.AddShape(5, 40 + i * 160, 105, 150, 28)
+        Set Button = Sheet.Shapes.AddShape(5, Anchor.Left + i * 160, Anchor.Top + (Anchor.Height - 28) / 2, 150, 28)
         Button.Name = "CVA_Button_" & CStr(i)
         Button.TextFrame.Characters.Text = CStr(Item)
         Button.Fill.ForeColor.RGB = RGB(31, 56, 100)
@@ -165,4 +175,31 @@ Public Sub InstallButtons()
         Button.OnAction = "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!" & MacroNames(i)
         i = i + 1
     Next Item
+    If Reprotect Then Sheet.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True
+    Exit Sub
+Failed:
+    Number = Err.Number: Source = Err.Source: Description = Err.Description
+    If Reprotect Then Sheet.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True
+    Err.Raise Number, Source, Description
+End Sub
+
+Public Sub ShowCoverNotice(ByVal Visible As Boolean)
+    ' Show the Cover's macro notice in the saved file, for a reader without
+    ' macros, and hide it while macros run (#247). The Cover is protected
+    ' without a password; it is protected again and the Saved flag kept.
+    ' The notice is cosmetic: a failure never stops opening or saving.
+    Dim Notice As Range, Sheet As Worksheet, WasSaved As Boolean, Reprotect As Boolean
+    On Error GoTo Done
+    Set Notice = ThisWorkbook.Names("Cover_Notice").RefersToRange
+    If Notice.EntireRow.Hidden = Not Visible Then Exit Sub
+    Set Sheet = Notice.Worksheet
+    WasSaved = ThisWorkbook.Saved
+    If Sheet.ProtectContents Then
+        Sheet.Unprotect
+        Reprotect = True
+    End If
+    Notice.EntireRow.Hidden = Not Visible
+Done:
+    If Reprotect Then Sheet.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True
+    If Not Sheet Is Nothing Then ThisWorkbook.Saved = WasSaved
 End Sub
