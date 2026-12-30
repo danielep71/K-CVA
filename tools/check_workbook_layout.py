@@ -170,8 +170,12 @@ class Sheet:
         return 0
 
     def row_height(self, row: int) -> float:
+        """The row's own height, else the sheet's default row height, else Excel's 15 pt."""
         element = self.rows.get(row)
-        return float(element.get("ht", DEFAULT_HEIGHT)) if element is not None else DEFAULT_HEIGHT
+        if element is not None and element.get("ht"):
+            return float(element.get("ht", ""))
+        default = self.root.find("m:sheetFormatPr", NS)
+        return float(default.get("defaultRowHeight", DEFAULT_HEIGHT)) if default is not None else DEFAULT_HEIGHT
 
 
 @dataclass

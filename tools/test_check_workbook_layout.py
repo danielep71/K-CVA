@@ -119,7 +119,7 @@ def title_rows() -> dict[int, tuple[float, list[str]]]:
 
 def sheet_xml(sheet: dict[str, Any]) -> str:
     styled = sheet.get("row_styles", {})
-    rows = "".join(f'<row r="{n}" ht="{ht}" customHeight="1"'
+    rows = "".join(f'<row r="{n}"{"" if ht is None else f" ht={chr(34)}{ht}{chr(34)} customHeight={chr(34)}1{chr(34)}"}'
                    f'{f" s={chr(34)}{styled[n]}{chr(34)} customFormat={chr(34)}1{chr(34)}" if n in styled else ""}>'
                    f'{"".join(cells)}</row>'
                    for n, (ht, cells) in sorted({**{n: (15, []) for n in styled}, **sheet["rows"]}.items()))
@@ -133,9 +133,10 @@ def sheet_xml(sheet: dict[str, Any]) -> str:
     merges = "".join(f'<mergeCell ref="{m}"/>' for m in sheet.get("merges", []))
     protection = '<sheetProtection sheet="1" objects="1" scenarios="1"/>' if sheet.get("protected", True) else ""
     tab = f'<tabColor rgb="FF{sheet["tab"]}"/>' if sheet.get("tab") else ""
+    default = f'<sheetFormatPr defaultRowHeight="{sheet["default_height"]}"/>' if "default_height" in sheet else ""
     return (f'<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="{MAIN}" xmlns:r="{REL}">'
             f'<sheetPr>{tab}</sheetPr><sheetViews><sheetView workbookViewId="0"{grid}{zoom}>{pane}</sheetView>'
-            f'</sheetViews><cols>{cols}</cols><sheetData>{rows}</sheetData>{protection}'
+            f'</sheetViews>{default}<cols>{cols}</cols><sheetData>{rows}</sheetData>{protection}'
             f'{"<mergeCells>" + merges + "</mergeCells>" if merges else ""}'
             f'{"<tableParts count=\"1\"><tablePart r:id=\"rIdT\"/></tableParts>" if sheet.get("table") else ""}'
             '</worksheet>')
@@ -369,6 +370,14 @@ class LayoutGate(unittest.TestCase):
 
     def test_header_style(self) -> None:
         self.spec["sheets"]["Out"]["rows"][5] = (30, [cell("C5", DEFAULT, "Result")])
+        self.assert_finding("header-style", "Out")
+
+    def test_header_height_from_the_sheet_default(self) -> None:
+        sheet = self.spec["sheets"]["Out"]
+        sheet["rows"][5] = (None, [cell("C5", HEADER, "A header long enough to wrap twice")])
+        sheet["default_height"] = 30
+        self.assertEqual([], [str(f) for f in self.run_gate()[0]])
+        sheet["default_height"] = 15
         self.assert_finding("header-style", "Out")
 
     def test_header_height(self) -> None:
