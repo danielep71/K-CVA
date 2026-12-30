@@ -30,8 +30,10 @@ illustrative format example.
 - Disposable run output belongs in `test-results/` at the repository root and
   is not committed.
 - A scaffold pass does not certify a regulatory calculation. Reference
-  calculations cite the methodology and explain their independence from
-  production VBA. See [architecture](../docs/REPOSITORY_STRUCTURE.md) for
+  calculations cite the methodology and explain how they differ from the
+  production VBA; their values are `illustrative` under the
+  [reference classes](../docs/methodology/TEST_CASES.md#reference-classes),
+  the prototype's script included (#279). See [architecture](../docs/REPOSITORY_STRUCTURE.md) for
   contracts and placement.
 
 <a id="vba-harness"></a>
