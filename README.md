@@ -57,12 +57,17 @@ See the [decision register](docs/DECISIONS.md) and
 | Calculation product | No validated engine, supported release or published workbook | Future validation, testing and release |
 
 **No version, tag or workbook has been released.** Milestone
-**v0.1.0 — Repo setup** is closed: its infrastructure was certified on
-2026-11-08, as the [certification record](docs/evidence/certification-2026-11-08.md)
-and the [file audit](docs/evidence/v0.1.0-file-audit.md) show. The open
-milestone is **v0.2.0 — Prototype setup**: the port and its tooling, with no
-numerical or regulatory acceptance. Its [closeout record](docs/evidence/v0.2.0-closeout.md)
-lists the evidence and what remains deferred. See also the
+[**v0.1.0 — Repo setup**](https://github.com/danielep71/K-CVA/milestone/1) is
+closed: its infrastructure was certified on 2026-11-08, as the
+[certification record](docs/evidence/certification-2026-11-08.md) and the
+[file audit](docs/evidence/v0.1.0-file-audit.md) show. Milestone
+[**v0.2.0 — Prototype setup**](https://github.com/danielep71/K-CVA/milestone/2)
+closed on 2026-12-26: the port and its tooling, with no numerical or
+regulatory acceptance. Its [closeout record](docs/evidence/v0.2.0-closeout.md)
+lists the evidence and what remains deferred. The open milestone is
+[**v0.3.0 — Workbook alignment**](https://github.com/danielep71/K-CVA/milestone/3),
+due 2027-02-26: the template's structure, styles, formats and sheet set, with
+no formula, parameter or result change (#245). See also the
 [v0.1.0 closeout checklist](docs/CLOSEOUT.md), [change history](CHANGELOG.md)
 and [release procedure](RELEASING.md).
 
