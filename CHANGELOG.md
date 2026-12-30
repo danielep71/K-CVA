@@ -86,6 +86,17 @@ Use only the categories an entry needs.
   and explicit host/platform limits. Record the accepted infrastructure
   candidate and final-main verification without publishing a release.
 
+- The workbook has a layout contract, [`docs/workbook/`](docs/workbook/README.md):
+  the target sheets in order, Cover and Home through README and Lists, with
+  their sections, roles and tab colours, and the sheets K-CVA leaves out and
+  why; the font, alignment, date format, gridlines, zoom, frame, title block,
+  header rows, input ranges and their capacity, the cells each sheet leaves
+  unlocked, and the rule that the calculation modules reach no worksheet. The
+  `workbook-layout` gate checks the template against it without Excel. Where
+  the template does not meet it yet, the contract lists each departure with
+  the v0.3.0 issue that removes it, so the gate passes now and fails once a
+  departure is gone and still listed. The template is unchanged (#246).
+
 The 0.1.0 *Repo setup* baseline contained no CVA calculation, public API or
 workbook. The #180 entry adds the unvalidated prototype port for v0.2.0.
 
