@@ -201,6 +201,7 @@ broken copy per rule, are in `tools/test_check_workbook_layout.py`.
 | Inputs | Header row 4, the contract's column headers, no Excel table, and the pre-formatted, unlocked input range down to its capacity in each column's number format |
 | Protection | Every sheet but a Working one, and the structure, protected without a password; only the contract's cells unlocked, input columns to the bottom of the sheet; no locked cell with the input fill |
 | Sheet access | The calculation modules name no Excel object outside comments and strings |
+| Version | The Cover's version line reads `UNRELEASED` while there is no `VERSION` file, and names the version in it once there is |
 | Document | The generated sheet and departure tables of the contract document match `layout.json` (`--write` rewrites them) |
 
 A departure waives one rule's findings on the sheets it lists, until the

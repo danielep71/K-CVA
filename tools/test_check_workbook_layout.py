@@ -225,6 +225,21 @@ class LayoutGate(unittest.TestCase):
         failures = self.run_gate()[0]
         self.assertIn((rule, sheet), {(f.rule, f.sheet) for f in failures}, [str(f) for f in failures])
 
+    def test_version_line(self) -> None:
+        home = next(s for s in self.contract["sheets"] if s.get("name") == "Home")
+        home["version_cell"] = "C7"
+        self.spec["sheets"]["Home"]["rows"][7] = (15, [cell("C7", DEFAULT, "K-CVA   \u00b7   UNRELEASED")])
+        self.assertEqual([], [str(f) for f in self.run_gate()[0]])
+        (self.root / gate.VERSION).write_text("0.2.0\n", encoding="utf-8")
+        self.assert_finding("version", "Home")
+        self.spec["sheets"]["Home"]["rows"][7] = (15, [cell("C7", DEFAULT, "K-CVA   \u00b7   VERSION 0.2.0")])
+        self.assertEqual([], [str(f) for f in self.run_gate()[0]])
+
+    def test_version_cell_is_one_cell(self) -> None:
+        home = next(s for s in self.contract["sheets"] if s.get("name") == "Home")
+        home["version_cell"] = "C5:D5"
+        self.assert_finding("contract", gate.CONTRACT)
+
     def test_compliant_fixture_passes(self) -> None:
         failures, waived = self.run_gate()
         self.assertEqual([], [str(f) for f in failures])

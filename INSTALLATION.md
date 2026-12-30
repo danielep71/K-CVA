@@ -203,7 +203,7 @@ python tools\check_build_evidence.py build\K-CVA_Prototype-<sha7>.build.txt
 
 The build writes `build\K-CVA_Prototype-<sha7>.xlsm`, named after the
 commit, or the `.xlsm` given with `-Destination`, and never replaces a file.
-It compiles the project, checks the README buttons, runs the prototype's own
+It compiles the project, checks the Home buttons, runs the prototype's own
 checks and records every step, with the commit and the hash of every file it
 used, in the `.build.txt` record beside the workbook; a failed build removes
 the partial workbook and still writes the record. `check_build_evidence.py`

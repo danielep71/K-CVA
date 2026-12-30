@@ -15,7 +15,7 @@
         "src/workbook/ThisWorkbook.cls"
       ],
       "buttons": {
-        "sheet": "README",
+        "sheet": "Home",
         "name_prefix": "CVA_Button_",
         "macros": [
           "RunCVA",

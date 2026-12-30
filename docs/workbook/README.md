@@ -28,8 +28,8 @@ and on sheets out of order.
 
 | # | Sheet | Section | Role | Tab | Purpose | State |
 | ---: | --- | --- | --- | --- | --- | --- |
-| 1 | `Cover` | Start | Instructions | `1F3864` | Front page: product and version, reporting date and currency, last run and own funds requirement by formula, links, Entity and Classification fields, and the notice shown while macros are disabled | Added by #247 |
-| 2 | `Home` | Start | Instructions | `1F3864` | What K-CVA does, how to run it and a link to every sheet | Added by #247 |
+| 1 | `Cover` | Start | Instructions | `1F3864` | Front page: product and version, reporting date and currency, last run and own funds requirement by formula, links, Entity and Classification fields, and the notice shown while macros are disabled | In the template |
+| 2 | `Home` | Start | Instructions | `1F3864` | What K-CVA does, how to run it and a link to every sheet | In the template |
 | 3 | `Params` | Inputs | Parameters | `BF9000` | Calculation date, reporting currency and its confirmation (editable); the Article 384 parameters and Table 1 risk weights (reference values) | In the template |
 | 4 | `Counterparties` | Inputs | Input | `BF9000` | One row per counterparty with its Table 1 sector and credit quality | In the template |
 | 5 | `NettingSets` | Inputs | Input | `BF9000` | One row per netting set: counterparty, EAD, effective maturity, IMM and scope | In the template |
@@ -116,6 +116,8 @@ Every sheet has one role, and every role one tab colour:
 | Frozen panes | Below the first header row, on every sheet with one |
 | Merged cells | None from the first header row down; a merged description in row 3 is allowed |
 
+<a id="frame-and-title-block"></a>
+
 ## 🧱 Frame and title block
 
 Column A is reserved for the navigation bar of #250, 18 wide; column B is a
@@ -129,6 +131,14 @@ block in column C:
 | 1 | 24 pt | `C1` | `K-CVA`, Aptos 14 `FFC000`, on a black band |
 | 2 | 26.1 pt | `C2` | The sheet title, Aptos 18 bold white, on `265A99` |
 | 3 | 30 pt | `C3` | One paragraph on what the sheet holds, Aptos 9 `595959` |
+
+`Cover` has no title block. Its version line, `Cover!C5`, reads
+`K-CVA   ·   UNRELEASED` while the repository has no `VERSION` file, and
+`K-CVA   ·   VERSION X.Y.Z` once it has: the release-preparation pull
+request changes it with `VERSION` ([RELEASING.md](../../RELEASING.md)), and
+the gate fails while the two differ (`version_cell` in the contract). The
+Cover links to Home and README; the links to Dashboard and Reports come
+with those sheets (#272).
 
 ## 🏷️ Header rows
 
@@ -211,13 +221,11 @@ keeps the prototype checks unchanged, as its own acceptance criteria say.
 
 | Rule | Sheets | Removed by | Why the template departs |
 | --- | --- | --- | --- |
-| `order` | (workbook) | #247 | README comes first; it moves to the end as the reference sheet, after Cover and Home are added |
-| `tab-color` | `README`, `Params`, `Counterparties`, `NettingSets`, `SingleNameHedges`, `IndexHedges`, `IndexConstituents`, `Results`, `CounterpartyCalc`, `NettingSetCalc`, `HedgeCalc`, `IndexCalc`, `Checks`, `TestCatalogue` | #247 | Only README and Results have a tab colour, 265A99; every sheet takes the colour of its role |
 | `font` | (workbook) | #248 | The output cells of Results use Calibri |
 | `vertical-alignment` | (workbook) | #248 | Ten cell formats keep Excel's bottom alignment |
-| `zoom` | `README`, `Params`, `Counterparties`, `NettingSets`, `SingleNameHedges`, `IndexHedges`, `IndexConstituents`, `Results`, `CounterpartyCalc`, `NettingSetCalc`, `HedgeCalc`, `IndexCalc`, `Checks`, `TestCatalogue` | #248 | Every sheet is saved at 85% |
-| `frame` | `README`, `Params`, `Counterparties`, `NettingSets`, `SingleNameHedges`, `IndexHedges`, `IndexConstituents`, `Results`, `CounterpartyCalc`, `NettingSetCalc`, `HedgeCalc`, `IndexCalc`, `Checks`, `TestCatalogue` | #248 | Columns A and B are margins 4.7 and 3.3 wide, and the title sits in column B |
-| `title-block` | `README`, `Params`, `Counterparties`, `NettingSets`, `SingleNameHedges`, `IndexHedges`, `IndexConstituents`, `Results`, `CounterpartyCalc`, `NettingSetCalc`, `HedgeCalc`, `IndexCalc`, `Checks`, `TestCatalogue` | #248 | The title block starts in column B, with rows 2 and 3 28 and 42 pt high |
+| `zoom` | `Params`, `Counterparties`, `NettingSets`, `SingleNameHedges`, `IndexHedges`, `IndexConstituents`, `Results`, `CounterpartyCalc`, `NettingSetCalc`, `HedgeCalc`, `IndexCalc`, `Checks`, `TestCatalogue` | #248 | Every sheet is saved at 85% |
+| `frame` | `Params`, `Counterparties`, `NettingSets`, `SingleNameHedges`, `IndexHedges`, `IndexConstituents`, `Results`, `CounterpartyCalc`, `NettingSetCalc`, `HedgeCalc`, `IndexCalc`, `Checks`, `TestCatalogue` | #248 | Columns A and B are margins 4.7 and 3.3 wide, and the title sits in column B |
+| `title-block` | `Params`, `Counterparties`, `NettingSets`, `SingleNameHedges`, `IndexHedges`, `IndexConstituents`, `Results`, `CounterpartyCalc`, `NettingSetCalc`, `HedgeCalc`, `IndexCalc`, `Checks`, `TestCatalogue` | #248 | The title block starts in column B, with rows 2 and 3 28 and 42 pt high |
 | `merged-cells` | `Params` | #248 | The regulatory source below the parameters is merged over D17:F17 |
 | `header-style` | `Params`, `Counterparties`, `NettingSets`, `SingleNameHedges`, `IndexHedges`, `IndexConstituents`, `CounterpartyCalc`, `NettingSetCalc`, `HedgeCalc`, `IndexCalc`, `Checks`, `TestCatalogue` | #248 | Header rows are Aptos 9; the contract has Aptos 11, with rows tall enough for it |
 | `input-header-row` | `Counterparties`, `NettingSets`, `SingleNameHedges`, `IndexHedges`, `IndexConstituents` | #248 | Input headers are on row 6 and records start on row 7; the contract has row 4 and row 5 |
@@ -225,7 +233,7 @@ keeps the prototype checks unchanged, as its own acceptance criteria say.
 | `input-range` | `Counterparties`, `NettingSets`, `SingleNameHedges`, `IndexHedges`, `IndexConstituents` | #249 | Inputs are Excel tables of 12 prepared rows, unformatted below them |
 | `named-cells` | `Params` | #249 | Parameter values have no workbook names; each is to be read through the name of its code |
 | `unlocked-cells` | `Params` | #249 | The editable values E7:E9 are unlocked by address until their names exist |
-| `protection` | (workbook), `README`, `Params`, `Counterparties`, `NettingSets`, `SingleNameHedges`, `IndexHedges`, `IndexConstituents`, `Results`, `CounterpartyCalc`, `NettingSetCalc`, `HedgeCalc`, `IndexCalc`, `Checks`, `TestCatalogue` | #250 | No sheet and not the structure is protected |
+| `protection` | (workbook), `Params`, `Counterparties`, `NettingSets`, `SingleNameHedges`, `IndexHedges`, `IndexConstituents`, `Results`, `CounterpartyCalc`, `NettingSetCalc`, `HedgeCalc`, `IndexCalc`, `Checks`, `TestCatalogue` | #250 | No sheet and not the structure is protected |
 | `unlocked-cells` | `Counterparties`, `NettingSets`, `SingleNameHedges`, `IndexHedges`, `IndexConstituents` | #250 | Input columns are unlocked in the table rows only, not through their column format to the bottom of the sheet |
 
 <!-- end departures -->
