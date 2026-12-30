@@ -123,7 +123,8 @@ def sheet_xml(sheet: dict[str, Any]) -> str:
                    f'{f" s={chr(34)}{styled[n]}{chr(34)} customFormat={chr(34)}1{chr(34)}" if n in styled else ""}>'
                    f'{"".join(cells)}</row>'
                    for n, (ht, cells) in sorted({**{n: (15, []) for n in styled}, **sheet["rows"]}.items()))
-    pane = (f'<pane ySplit="{sheet["freeze"] - 1}" topLeftCell="A{sheet["freeze"]}" state="frozen"/>'
+    pane = (f'<pane ySplit="{sheet.get("y_split", sheet["freeze"] - 1)}" topLeftCell="A{sheet["freeze"]}"'
+            ' state="frozen"/>'
             if sheet.get("freeze") else "")
     zoom = f' zoomScale="{sheet["zoom"]}"' if sheet.get("zoom") else ""
     grid = "" if sheet.get("gridlines") else ' showGridLines="0"'
@@ -316,6 +317,10 @@ class LayoutGate(unittest.TestCase):
         self.spec["sheets"]["Out"]["zoom"] = 85
         self.assert_finding("zoom", "Out")
 
+    def test_frozen_row_count(self) -> None:
+        self.spec["sheets"]["Out"]["y_split"] = 1
+        self.assert_finding("frozen-panes", "Out")
+
     def test_frozen_panes(self) -> None:
         self.spec["sheets"]["Out"]["freeze"] = 4
         self.assert_finding("frozen-panes", "Out")
@@ -444,6 +449,10 @@ class LayoutGate(unittest.TestCase):
     def test_unlocked_column_reaches_above_the_input_block(self) -> None:
         self.spec["sheets"]["Data"]["rows"][2] = (26.1, [cell("C2", TITLE, "Title")])
         self.assert_finding("unlocked-cells", "Data")
+
+    def test_input_fill_through_a_row_format(self) -> None:
+        self.spec["sheets"]["Out"]["row_styles"] = {8: LOCKED_YELLOW}
+        self.assert_finding("input-fill", "Out")
 
     def test_input_fill_means_editable(self) -> None:
         self.spec["sheets"]["Out"]["rows"][6][1].append(cell("E6", LOCKED_YELLOW, "looks editable"))

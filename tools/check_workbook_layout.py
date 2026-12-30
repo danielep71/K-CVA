@@ -638,9 +638,9 @@ def header_findings(contract: dict[str, Any], workbook: Workbook, sheet: Sheet,
             add("header-style", f"header row {number} is {sheet.row_height(number):g} pt, its text needs "
                                 f"{needed} line(s), {height:g} pt")
     first = min(rows)
+    # ySplit is the number of frozen rows; topLeftCell is only where the lower pane is scrolled to.
     pane = sheet.root.find("m:sheetViews/m:sheetView/m:pane", NS)
-    top = parse_range(pane.get("topLeftCell", "")) if pane is not None else None
-    if pane is None or pane.get("state") not in ("frozen", "frozenSplit") or top is None or top[1] != first + 1:
+    if pane is None or pane.get("state") not in ("frozen", "frozenSplit") or pane.get("ySplit") != str(first):
         add("frozen-panes", f"panes are not frozen below the header row {first}")
     merged = [m.get("ref", "") for m in sheet.root.findall("m:mergeCells/m:mergeCell", NS)]
     below = [ref for ref in merged if (area := parse_range(ref)) is not None and area[3] >= first]
@@ -729,6 +729,16 @@ def covers_row(areas: Iterable[tuple[int, int, int, int]], row: int) -> bool:
     return reached >= LAST_COLUMN
 
 
+def format_carriers(sheet: Sheet) -> list[tuple[str, int]]:
+    """Every format the sheet's cells can take: explicit cells, row and column formats, and the default."""
+    carriers = [(f"{column_letters(c)}{r}", int(cell.get("s", "0"))) for (r, c), cell in sorted(sheet.cells.items())]
+    carriers += [(f"row {number}", int(row.get("s", "0"))) for number, row in sorted(sheet.rows.items())
+                 if row.get("customFormat") in ("1", "true")]
+    carriers += [(f"{column_letters(low)}:{column_letters(high)}", style) for low, high, _, style in sheet.columns]
+    carriers.append(("the default format", 0))
+    return carriers
+
+
 def unlocked_outside(styles: Styles, sheet: Sheet, areas: list[tuple[int, int, int, int]]) -> list[str]:
     """Cells, rows and columns a user could edit outside the contract's areas."""
     outside = sorted(f"{column_letters(c)}{r}" for (r, c), cell in sheet.cells.items()
@@ -798,8 +808,8 @@ def protection_findings(contract: dict[str, Any], workbook: Workbook, sheet: She
     if closed:
         add("unlocked-cells", f"locked, but the contract unlocks them: {', '.join(closed[:5])}")
     fill = contract["style"]["input_cell"]["fill"]
-    yellow = sorted(f"{column_letters(c)}{r}" for (r, c), cell in sheet.cells.items()
-                    if (fmt := styles.cell_format(int(cell.get("s", "0")))).locked and styles.fills[fmt.fill] == fill)
+    yellow = [label for label, style in format_carriers(sheet)
+              if (fmt := styles.cell_format(style)).locked and styles.fills[fmt.fill] == fill]
     if yellow:
         add("input-fill", f"locked cells with the input fill {fill}: {', '.join(yellow[:4])}")
     return findings
