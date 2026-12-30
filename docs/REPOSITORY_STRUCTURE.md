@@ -23,6 +23,7 @@ Architecture and static checks are not numerical or Excel acceptance.
 | `docs/` | Governance, architecture, decisions and API inventory | Present. |
 | `docs/methodology/` | Dated source register, approach decisions and fixture contract | Methodology skeleton, source register with a copy of the controlling text, and test-case contract (#8); prototype methodology retained separately without acceptance (#180). |
 | `docs/contracts/` | Versioned public input/output contracts | Prototype intake contract; unvalidated (#180). |
+| `docs/workbook/` | The workbook layout contract and its machine-readable form, checked by the `workbook-layout` gate | Contract and gate present, with the template's departures listed by issue (#246). |
 | `src/` | Production source and source placement guide | Guide and ported prototype sources (#180). |
 | `src/core/` | VBA calculations and pure validation | Prototype port present (#180). |
 | `src/modules/` | Public facade and supported entry points | Prototype port present (#180). |

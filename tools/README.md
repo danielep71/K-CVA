@@ -39,6 +39,9 @@ and write-back rules without Excel, with fixtures in test_vba_sync.py.
 check_prototype.py (gate prototype-layout) checks the port record of the
 prototype, the VBA project manifest and the paths of the Windows tooling,
 with fixtures in test_check_prototype.py (docs/CI.md, Prototype layout).
+check_workbook_layout.py (gate workbook-layout) checks the workbook template
+against its layout contract, docs/workbook/layout.json, without Excel, with
+fixtures in test_check_workbook_layout.py (docs/CI.md, Workbook layout).
 check_links.py checks relative Markdown links and their anchors by GitHub's
 slug rule; check_external_links.py, run weekly by the External links
 workflow, reports broken http(s) links; both have fixtures in

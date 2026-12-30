@@ -1,0 +1,751 @@
+{
+  "schema_version": 1,
+  "description": "The layout contract of the workbook template (#246): its sheets, their roles and order, the styles, frame, title block, header rows, input ranges, protection and the sheet access of the calculation modules. tools/check_workbook_layout.py checks the template against it without Excel; docs/workbook/README.md explains each rule. A departure lists a rule the template does not meet yet, the sheets it concerns and the issue that removes it: the gate waives those findings and fails when a departure no longer occurs, so the list only shrinks.",
+  "template": "src/workbook/CVA_Template.xlsx",
+  "sections": [
+    "Start",
+    "Inputs",
+    "Staging",
+    "Outputs",
+    "Reconciliation",
+    "COREP",
+    "Reference and tests"
+  ],
+  "roles": {
+    "Instructions": "1F3864",
+    "Reference": "1F3864",
+    "Parameters": "BF9000",
+    "Input": "BF9000",
+    "Bank figures": "BF9000",
+    "Staging": "7030A0",
+    "Output": "2E75B6",
+    "Working": "2E75B6",
+    "Test": "548235",
+    "Regulatory report": "008080"
+  },
+  "style": {
+    "font": "Aptos",
+    "vertical_alignment": "center",
+    "date_format": "yyyy-mm-dd",
+    "timestamp_format": "yyyy-mm-dd hh:mm:ss",
+    "gridlines": false,
+    "zoom": 100,
+    "frame": {
+      "A": 18,
+      "B": 2
+    },
+    "title_block": [
+      {
+        "row": 1,
+        "height": 24,
+        "cell": "C1",
+        "text": "K-CVA",
+        "font_size": 14,
+        "bold": false,
+        "color": "FFC000",
+        "fill": "000000"
+      },
+      {
+        "row": 2,
+        "height": 26.1,
+        "cell": "C2",
+        "font_size": 18,
+        "bold": true,
+        "color": "FFFFFF",
+        "fill": "265A99"
+      },
+      {
+        "row": 3,
+        "height": 30,
+        "cell": "C3",
+        "font_size": 9,
+        "bold": false,
+        "color": "595959"
+      }
+    ],
+    "header": {
+      "fill": "1F3864",
+      "font_size": 11,
+      "bold": true,
+      "color": "FFFFFF",
+      "wrap": true,
+      "border": "BFBFBF"
+    },
+    "input_cell": {
+      "fill": "FFF2CC",
+      "font_size": 9,
+      "border": "BFBFBF"
+    },
+    "number_formats": {
+      "id": "@",
+      "text": "@",
+      "code": "@",
+      "flag": "@",
+      "amount": "#,##0.00",
+      "maturity": "0.00",
+      "weight": "0.000000"
+    }
+  },
+  "calculation_modules": [
+    "src/core/CORE_BACVA.bas",
+    "src/modules/CVA_Functions.bas"
+  ],
+  "issues": {
+    "247": "Sheet structure: Cover, Home, role order and tab colours",
+    "248": "Common sheet frame and styles",
+    "249": "Input, parameter and output formats",
+    "250": "Protection and navigation bar",
+    "251": "K-CVA Ribbon tab",
+    "252": "CSV import staging",
+    "272": "Dashboard and Reports",
+    "273": "RunHistory and ResultsHistory",
+    "274": "Reconciliation with a bank's own figures",
+    "275": "COREP report sheets for CVA risk",
+    "276": "FormulaTest sheet"
+  },
+  "sheets": [
+    {
+      "name": "Cover",
+      "section": "Start",
+      "role": "Instructions",
+      "title_block": false,
+      "added_by": 247,
+      "unlocked": [
+        "Cover_Entity",
+        "Cover_Classification"
+      ],
+      "purpose": "Front page: product and version, reporting date and currency, last run and own funds requirement by formula, links, Entity and Classification fields, and the notice shown while macros are disabled"
+    },
+    {
+      "name": "Home",
+      "section": "Start",
+      "role": "Instructions",
+      "added_by": 247,
+      "purpose": "What K-CVA does, how to run it and a link to every sheet"
+    },
+    {
+      "name": "Params",
+      "section": "Inputs",
+      "role": "Parameters",
+      "headers": [
+        "Params_Header"
+      ],
+      "unlocked": [
+        "AsOfDate",
+        "ReportingCcy",
+        "CurrencyConfirmed"
+      ],
+      "purpose": "Calculation date, reporting currency and its confirmation (editable); the Article 384 parameters and Table 1 risk weights (reference values)"
+    },
+    {
+      "name": "Counterparties",
+      "section": "Inputs",
+      "role": "Input",
+      "headers": [
+        "Counterparties_Header"
+      ],
+      "purpose": "One row per counterparty with its Table 1 sector and credit quality",
+      "input": {
+        "header_row": 4,
+        "capacity": 1000,
+        "columns": [
+          {
+            "header": "CounterpartyID",
+            "kind": "id"
+          },
+          {
+            "header": "Name",
+            "kind": "text"
+          },
+          {
+            "header": "Sector",
+            "kind": "code"
+          },
+          {
+            "header": "Credit quality",
+            "kind": "code"
+          }
+        ]
+      }
+    },
+    {
+      "name": "NettingSets",
+      "section": "Inputs",
+      "role": "Input",
+      "headers": [
+        "NettingSets_Header"
+      ],
+      "purpose": "One row per netting set: counterparty, EAD, effective maturity, IMM and scope",
+      "input": {
+        "header_row": 4,
+        "capacity": 2000,
+        "columns": [
+          {
+            "header": "NettingSetID",
+            "kind": "id"
+          },
+          {
+            "header": "CounterpartyID",
+            "kind": "id"
+          },
+          {
+            "header": "EAD (rep ccy)",
+            "kind": "amount"
+          },
+          {
+            "header": "Maturity (years)",
+            "kind": "maturity"
+          },
+          {
+            "header": "IMM (Y/N)",
+            "kind": "flag"
+          },
+          {
+            "header": "In scope (Y/N)",
+            "kind": "flag"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SingleNameHedges",
+      "section": "Inputs",
+      "role": "Input",
+      "headers": [
+        "SingleNameHedges_Header"
+      ],
+      "purpose": "Eligible single-name hedges with their reference and relationship",
+      "input": {
+        "header_row": 4,
+        "capacity": 1000,
+        "columns": [
+          {
+            "header": "HedgeID",
+            "kind": "id"
+          },
+          {
+            "header": "CounterpartyID",
+            "kind": "id"
+          },
+          {
+            "header": "Reference sector",
+            "kind": "code"
+          },
+          {
+            "header": "Reference quality",
+            "kind": "code"
+          },
+          {
+            "header": "Maturity (years)",
+            "kind": "maturity"
+          },
+          {
+            "header": "Notional (rep ccy)",
+            "kind": "amount"
+          },
+          {
+            "header": "Relationship",
+            "kind": "code"
+          },
+          {
+            "header": "Eligible (Y/N)",
+            "kind": "flag"
+          }
+        ]
+      }
+    },
+    {
+      "name": "IndexHedges",
+      "section": "Inputs",
+      "role": "Input",
+      "headers": [
+        "IndexHedges_Header"
+      ],
+      "purpose": "One pre-aggregated row per index hedge",
+      "input": {
+        "header_row": 4,
+        "capacity": 200,
+        "columns": [
+          {
+            "header": "IndexID",
+            "kind": "id"
+          },
+          {
+            "header": "Weighted maturity (years)",
+            "kind": "maturity"
+          },
+          {
+            "header": "Full notional (rep ccy)",
+            "kind": "amount"
+          },
+          {
+            "header": "Eligible (Y/N)",
+            "kind": "flag"
+          }
+        ]
+      }
+    },
+    {
+      "name": "IndexConstituents",
+      "section": "Inputs",
+      "role": "Input",
+      "headers": [
+        "IndexConstituents_Header"
+      ],
+      "purpose": "Every constituent of each index with its sector, credit quality and decimal weight",
+      "input": {
+        "header_row": 4,
+        "capacity": 2000,
+        "columns": [
+          {
+            "header": "IndexID",
+            "kind": "id"
+          },
+          {
+            "header": "ConstituentID",
+            "kind": "id"
+          },
+          {
+            "header": "Sector",
+            "kind": "code"
+          },
+          {
+            "header": "Credit quality",
+            "kind": "code"
+          },
+          {
+            "header": "Weight",
+            "kind": "weight"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Import_Counterparties",
+      "section": "Staging",
+      "role": "Staging",
+      "added_by": 252,
+      "headers": [
+        "Import_Counterparties_Header"
+      ],
+      "purpose": "Counterparties read from a CSV file, kept as text and validated before they replace the input sheet"
+    },
+    {
+      "name": "Import_NettingSets",
+      "section": "Staging",
+      "role": "Staging",
+      "added_by": 252,
+      "headers": [
+        "Import_NettingSets_Header"
+      ],
+      "purpose": "NettingSets read from a CSV file, kept as text and validated before they replace the input sheet"
+    },
+    {
+      "name": "Import_SingleNameHedges",
+      "section": "Staging",
+      "role": "Staging",
+      "added_by": 252,
+      "headers": [
+        "Import_SingleNameHedges_Header"
+      ],
+      "purpose": "SingleNameHedges read from a CSV file, kept as text and validated before they replace the input sheet"
+    },
+    {
+      "name": "Import_IndexHedges",
+      "section": "Staging",
+      "role": "Staging",
+      "added_by": 252,
+      "headers": [
+        "Import_IndexHedges_Header"
+      ],
+      "purpose": "IndexHedges read from a CSV file, kept as text and validated before they replace the input sheet"
+    },
+    {
+      "name": "Import_IndexConstituents",
+      "section": "Staging",
+      "role": "Staging",
+      "added_by": 252,
+      "headers": [
+        "Import_IndexConstituents_Header"
+      ],
+      "purpose": "IndexConstituents read from a CSV file, kept as text and validated before they replace the input sheet"
+    },
+    {
+      "name": "Dashboard",
+      "section": "Outputs",
+      "role": "Output",
+      "added_by": 272,
+      "purpose": "The last run on one page: key figures, breakdowns, hedge effect and charts"
+    },
+    {
+      "name": "Reports",
+      "section": "Outputs",
+      "role": "Output",
+      "added_by": 272,
+      "unlocked": [
+        "Reports_View"
+      ],
+      "purpose": "One report view of the last run at a time, chosen in its selection cell"
+    },
+    {
+      "name": "Results",
+      "section": "Outputs",
+      "role": "Output",
+      "headers": [
+        "Results_Header"
+      ],
+      "purpose": "Portfolio results: unhedged BA-CVA, hedged component, index offset and own funds requirement"
+    },
+    {
+      "name": "CounterpartyCalc",
+      "section": "Outputs",
+      "role": "Output",
+      "headers": [
+        "CounterpartyCalc_Header"
+      ],
+      "purpose": "Per counterparty: RW, SCVA, SNH, HMA and residual"
+    },
+    {
+      "name": "NettingSetCalc",
+      "section": "Outputs",
+      "role": "Output",
+      "headers": [
+        "NettingSetCalc_Header"
+      ],
+      "purpose": "Per netting set: EAD, maturity, discount factor, RW and SCVA contribution"
+    },
+    {
+      "name": "HedgeCalc",
+      "section": "Outputs",
+      "role": "Output",
+      "headers": [
+        "HedgeCalc_Header"
+      ],
+      "purpose": "Per single-name hedge: RW, correlation, discount factor, SNH and HMA contributions"
+    },
+    {
+      "name": "IndexCalc",
+      "section": "Outputs",
+      "role": "Output",
+      "headers": [
+        "IndexCalc_Header"
+      ],
+      "purpose": "Per index hedge: maturity, notional, RW, discount factor and IH contribution"
+    },
+    {
+      "name": "Checks",
+      "section": "Outputs",
+      "role": "Output",
+      "headers": [
+        "Checks_Header"
+      ],
+      "purpose": "Findings of the last validation or run"
+    },
+    {
+      "name": "RunHistory",
+      "section": "Outputs",
+      "role": "Output",
+      "added_by": 273,
+      "headers": [
+        "RunHistory_Header"
+      ],
+      "purpose": "One row per recorded run: totals, counts and input fingerprint"
+    },
+    {
+      "name": "ResultsHistory",
+      "section": "Outputs",
+      "role": "Output",
+      "added_by": 273,
+      "headers": [
+        "ResultsHistory_Header"
+      ],
+      "purpose": "One row per recorded run and counterparty"
+    },
+    {
+      "name": "BankCounterparties",
+      "section": "Reconciliation",
+      "role": "Bank figures",
+      "added_by": 274,
+      "headers": [
+        "BankCounterparties_Header"
+      ],
+      "purpose": "A bank's own figures per counterparty, with a block of portfolio figures"
+    },
+    {
+      "name": "Reconciliation",
+      "section": "Reconciliation",
+      "role": "Working",
+      "added_by": 274,
+      "headers": [
+        "Reconciliation_Header"
+      ],
+      "purpose": "Bank and workbook figures per counterparty and measure, with difference and status"
+    },
+    {
+      "name": "ReconSummary",
+      "section": "Reconciliation",
+      "role": "Output",
+      "added_by": 274,
+      "purpose": "Counts and sums of the reconciliation, following its filters"
+    },
+    {
+      "family": "C_25.",
+      "section": "COREP",
+      "role": "Regulatory report",
+      "added_by": 275,
+      "purpose": "One sheet per COREP CVA risk template or part, named after it, once the reporting standards are registered"
+    },
+    {
+      "name": "TestCatalogue",
+      "section": "Reference and tests",
+      "role": "Test",
+      "headers": [
+        "TestCatalogue_Header"
+      ],
+      "purpose": "The 22 prototype regression cases run against the VBA engine"
+    },
+    {
+      "name": "FormulaTest",
+      "section": "Reference and tests",
+      "role": "Test",
+      "added_by": 276,
+      "purpose": "The worksheet functions against Excel's own formulas"
+    },
+    {
+      "name": "README",
+      "section": "Reference and tests",
+      "role": "Instructions",
+      "purpose": "Reference: how to use, conventions, methodology, sheets, functions, scope and limitations"
+    },
+    {
+      "name": "Lists",
+      "section": "Reference and tests",
+      "role": "Reference",
+      "added_by": 249,
+      "hidden": true,
+      "headers": [
+        "Lists_Header"
+      ],
+      "purpose": "The lists of the drop-downs; hidden"
+    }
+  ],
+  "departures": [
+    {
+      "rule": "order",
+      "sheets": [
+        "(workbook)"
+      ],
+      "issue": 247,
+      "reason": "README comes first; it moves to the end as the reference sheet, after Cover and Home are added"
+    },
+    {
+      "rule": "tab-color",
+      "sheets": [
+        "README",
+        "Params",
+        "Counterparties",
+        "NettingSets",
+        "SingleNameHedges",
+        "IndexHedges",
+        "IndexConstituents",
+        "Results",
+        "CounterpartyCalc",
+        "NettingSetCalc",
+        "HedgeCalc",
+        "IndexCalc",
+        "Checks",
+        "TestCatalogue"
+      ],
+      "issue": 247,
+      "reason": "Only README and Results have a tab colour, 265A99; every sheet takes the colour of its role"
+    },
+    {
+      "rule": "font",
+      "sheets": [
+        "(workbook)"
+      ],
+      "issue": 248,
+      "reason": "The output cells of Results use Calibri"
+    },
+    {
+      "rule": "vertical-alignment",
+      "sheets": [
+        "(workbook)"
+      ],
+      "issue": 248,
+      "reason": "Ten cell formats keep Excel's bottom alignment"
+    },
+    {
+      "rule": "zoom",
+      "sheets": [
+        "README",
+        "Params",
+        "Counterparties",
+        "NettingSets",
+        "SingleNameHedges",
+        "IndexHedges",
+        "IndexConstituents",
+        "Results",
+        "CounterpartyCalc",
+        "NettingSetCalc",
+        "HedgeCalc",
+        "IndexCalc",
+        "Checks",
+        "TestCatalogue"
+      ],
+      "issue": 248,
+      "reason": "Every sheet is saved at 85%"
+    },
+    {
+      "rule": "frame",
+      "sheets": [
+        "README",
+        "Params",
+        "Counterparties",
+        "NettingSets",
+        "SingleNameHedges",
+        "IndexHedges",
+        "IndexConstituents",
+        "Results",
+        "CounterpartyCalc",
+        "NettingSetCalc",
+        "HedgeCalc",
+        "IndexCalc",
+        "Checks",
+        "TestCatalogue"
+      ],
+      "issue": 248,
+      "reason": "Columns A and B are margins 4.7 and 3.3 wide, and the title sits in column B"
+    },
+    {
+      "rule": "title-block",
+      "sheets": [
+        "README",
+        "Params",
+        "Counterparties",
+        "NettingSets",
+        "SingleNameHedges",
+        "IndexHedges",
+        "IndexConstituents",
+        "Results",
+        "CounterpartyCalc",
+        "NettingSetCalc",
+        "HedgeCalc",
+        "IndexCalc",
+        "Checks",
+        "TestCatalogue"
+      ],
+      "issue": 248,
+      "reason": "The title block starts in column B, with rows 2 and 3 28 and 42 pt high"
+    },
+    {
+      "rule": "header-style",
+      "sheets": [
+        "Params",
+        "Counterparties",
+        "NettingSets",
+        "SingleNameHedges",
+        "IndexHedges",
+        "IndexConstituents",
+        "CounterpartyCalc",
+        "NettingSetCalc",
+        "HedgeCalc",
+        "IndexCalc",
+        "Checks",
+        "TestCatalogue"
+      ],
+      "issue": 248,
+      "reason": "Header rows are Aptos 9; the contract has Aptos 11, with rows tall enough for it"
+    },
+    {
+      "rule": "merged-cells",
+      "sheets": [
+        "Params"
+      ],
+      "issue": 248,
+      "reason": "The regulatory source below the parameters is merged over D17:F17"
+    },
+    {
+      "rule": "input-header-row",
+      "sheets": [
+        "Counterparties",
+        "NettingSets",
+        "SingleNameHedges",
+        "IndexHedges",
+        "IndexConstituents"
+      ],
+      "issue": 248,
+      "reason": "Input headers are on row 6 and records start on row 7; the contract has row 4 and row 5"
+    },
+    {
+      "rule": "header-names",
+      "sheets": [
+        "Results"
+      ],
+      "issue": 249,
+      "reason": "Results is a list of labelled values without a header row; it takes the output layout"
+    },
+    {
+      "rule": "input-range",
+      "sheets": [
+        "Counterparties",
+        "NettingSets",
+        "SingleNameHedges",
+        "IndexHedges",
+        "IndexConstituents"
+      ],
+      "issue": 249,
+      "reason": "Inputs are Excel tables of 12 prepared rows, unformatted below them"
+    },
+    {
+      "rule": "named-cells",
+      "sheets": [
+        "Params"
+      ],
+      "issue": 249,
+      "reason": "Parameter values have no workbook names; each is to be read through the name of its code"
+    },
+    {
+      "rule": "unlocked-cells",
+      "sheets": [
+        "Params"
+      ],
+      "issue": 249,
+      "reason": "The editable values E7:E9 are unlocked by address until their names exist"
+    },
+    {
+      "rule": "unlocked-cells",
+      "sheets": [
+        "Counterparties",
+        "NettingSets",
+        "SingleNameHedges",
+        "IndexHedges",
+        "IndexConstituents"
+      ],
+      "issue": 250,
+      "reason": "Input columns are unlocked in the table rows only, not through their column format to the bottom of the sheet"
+    },
+    {
+      "rule": "protection",
+      "sheets": [
+        "(workbook)",
+        "README",
+        "Params",
+        "Counterparties",
+        "NettingSets",
+        "SingleNameHedges",
+        "IndexHedges",
+        "IndexConstituents",
+        "Results",
+        "CounterpartyCalc",
+        "NettingSetCalc",
+        "HedgeCalc",
+        "IndexCalc",
+        "Checks",
+        "TestCatalogue"
+      ],
+      "issue": 250,
+      "reason": "No sheet and not the structure is protected"
+    }
+  ]
+}

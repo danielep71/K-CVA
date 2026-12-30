@@ -37,7 +37,8 @@ the numerical [test-case files](methodology/TEST_CASES.md#checking) (gate
 (gate `changelog`: headings, dates, order, link references, and no `VERSION`
 before a dated release, then equal to the newest; nothing is tagged or
 published), the static [VBA checks](#vba-static-checks), the
-[prototype layout](#prototype-layout) (gate `prototype-layout`), Python/Node/JSON syntax, [relative Markdown links and their anchors](#markdown-links)
+[prototype layout](#prototype-layout) (gate `prototype-layout`), the
+[workbook layout](#workbook-layout) (gate `workbook-layout`), Python/Node/JSON syntax, [relative Markdown links and their anchors](#markdown-links)
 (gate `markdown-links`), the
 [workflow rules](#workflow-rules) (gate `workflow-rules`),
 workflow syntax/expressions with actionlint, and whitespace in all committed
@@ -179,6 +180,32 @@ Paths in the two manifests are repository-relative with `/` separators: a
 backslash, a drive or root, an empty, `.` or `..` part fails. Whether a
 listed module compiles, a button exists on its sheet or a build succeeds is
 shown only by a build in Excel ([porting record](prototype/PORTING.md)).
+
+## Workbook layout
+
+`tools/check_workbook_layout.py` (gate `workbook-layout`, #246) checks the
+template `src/workbook/CVA_Template.xlsx` against the
+[workbook layout contract](workbook/README.md), `docs/workbook/layout.json`.
+It reads the template's XML parts with the standard library: it opens
+nothing in Excel, compiles and runs nothing and checks no calculation. Its
+fixtures, a small workbook written from XML that meets every rule and one
+broken copy per rule, are in `tools/test_check_workbook_layout.py`.
+
+| Part | Checks |
+| --- | --- |
+| Contract | Its keys; a tab colour for every role and every role used; sheets listed section by section with a role, a purpose and known issues; input columns of a known kind; departures naming a rule, sheets, an issue of the contract and a reason |
+| Catalogue | Every sheet of the template is in the contract, in its order, with its visibility and its role's tab colour; every sheet the contract does not mark as added by an open issue is present, and a sheet so marked is not |
+| Styles and view | Aptos and vertical centring in every cell format; date and timestamp formats; gridlines off, zoom 100%, panes frozen below the first header row, no merged cells from it down |
+| Frame | Columns A and B 18 and 2 wide and empty; the title block of rows 1 to 3 in column C |
+| Header rows | Given by workbook names; bold white Aptos 11 on `1F3864`, wrapped, thin `BFBFBF` borders, rows tall enough for the wrapped text |
+| Inputs | Header row 4, the contract's column headers, no Excel table, and the pre-formatted, unlocked input range down to its capacity in each column's number format |
+| Protection | Every sheet but a Working one, and the structure, protected without a password; only the contract's cells unlocked, input columns to the bottom of the sheet; no locked cell with the input fill |
+| Sheet access | The calculation modules name no Excel object outside comments and strings |
+| Document | The generated sheet and departure tables of the contract document match `layout.json` (`--write` rewrites them) |
+
+A departure waives one rule's findings on the sheets it lists, until the
+v0.3.0 issue it names removes them; a departure that waives nothing fails,
+so the list only shrinks. `--departures` prints every waived finding.
 
 ## Python quality gates
 
