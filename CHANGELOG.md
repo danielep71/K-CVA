@@ -244,9 +244,14 @@ workbook. The #180 entry adds the unvalidated prototype port for v0.2.0.
 
 - The scaffold host evidence covers only the exact candidate and environment
   recorded under #11; it is not CVA numerical or product certification.
-- There is no calculation, public API, workbook or numerical test case other
-  than an illustrative format example. Methodology decisions M4 and M6 are
-  open, and M5 and M7 in part ([docs/DECISIONS.md](docs/DECISIONS.md)).
+- There is no validated calculation, supported public API, released workbook
+  or registered numerical test case: the only registered case is an
+  illustrative format example. The unvalidated prototype (#180) has a BA-CVA
+  calculation, three public facade functions
+  ([docs/PUBLIC_API.txt](docs/PUBLIC_API.txt)), a source template from which a
+  workbook is built, and 22 intake cases whose expected values are the
+  prototype's own. Methodology decisions M4 and M6 are open, and M5 and M7 in
+  part ([docs/DECISIONS.md](docs/DECISIONS.md)).
 - The repository is public. CodeQL scans the Python tooling, the label
   scripts and the workflows, not the VBA source, which it cannot analyse;
   secret scanning and push protection cover GitHub's supported secret
