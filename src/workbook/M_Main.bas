@@ -4,7 +4,8 @@ Option Explicit
 ' STATE: ThisWorkbook output cells only. No Application setting changes.
 ' ERROR POLICY: Outputs are cleared first; failures are visible on Checks.
 ' Cleanup errors propagate; no failed operation is labelled successful.
-' UPDATED: 2026-11-08. Inputs and output contracts: docs/contracts/PROTOTYPE.md.
+' UPDATED: 2026-12-26, calculation date window (#277).
+' Inputs and output contracts: docs/contracts/PROTOTYPE.md.
 
 Private Function ReadTable(ByVal SheetName As String) As Variant
     Dim Table As ListObject, Values As Variant, Result() As Variant
@@ -80,7 +81,10 @@ Private Sub CheckParameters()
     V = P.Range("E7").Value2
     If IsError(V) Or IsEmpty(V) Then Err.Raise vbObjectError + 2048, "M_Main", "Calculation date required."
     If Not IsNumeric(V) Then Err.Raise vbObjectError + 2048, "M_Main", "Calculation date must be an Excel date."
-    If CDbl(V) < CDbl(DateSerial(2025, 1, 1)) Or CDbl(V) > CDbl(DateSerial(2026, 12, 31)) Then Err.Raise vbObjectError + 2049, "M_Main", "Prototype supports dates from 2025-01-01 through 2026-12-31."
+    ' The registered CRR applies from 2025-01-01, the date of application of
+    ' CRR3, with no end date while no later version is registered (#277).
+    ' REFERENCE: docs/methodology/README.md, version applicability.
+    If CDbl(V) < CDbl(DateSerial(2025, 1, 1)) Then Err.Raise vbObjectError + 2049, "M_Main", "Calculation date must be 2025-01-01 or later (methodology, version applicability)."
     V = P.Range("E8").Value2
     If IsError(V) Then Err.Raise vbObjectError + 2048, "M_Main", "Currency error."
     If Len(CStr(V)) <> 3 Or CStr(V) Like "*[!A-Z]*" Then Err.Raise vbObjectError + 2048, "M_Main", "Enter a three-letter uppercase reporting currency."

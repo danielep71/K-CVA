@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 
 import check_build_evidence
-from check_build_evidence import BUILD_STEPS, PROTOTYPE_STEPS, RUN_ORDER, check, checkout_sha256
+from check_build_evidence import BUILD_STEPS, LAYOUTS, PROTOTYPE_STEPS, RUN_ORDER, SCHEMA, check, checkout_sha256
 
 MANIFEST = {
     "schema_version": 1,
@@ -42,6 +42,8 @@ KINDS = [("manifest", "tools/vba-projects.json"), ("template", "src/workbook/Tem
 DETAILS = {
     "buttons": "4 buttons on README call RunCVA, ValidateInputs, ClearOutputs, RunPrototypeTests",
     "prototype-assertions": "22/22 TestCatalogue rows PASS",
+    "date-window": "3/3 calculation dates as expected: 2024-12-31 refused with error -2147219455, "
+                   "2025-01-01 calculated, 2027-06-30 calculated",
     "demo": "Results!E10=553046.965386535; expected 553046.965386535 within 1E-06",
 }
 
@@ -66,9 +68,20 @@ class Fixture:
             "commit", "-q", "-m", "fixture")
         self.commit = git(root, "rev-parse", "HEAD")
 
-    def lines(self, fail: str = "", simulated: str = "none") -> list[str]:
+    def commit_script(self, schema: str) -> None:
+        """Commit a tools/Build-CVA.ps1 that writes the schema, as the real one does."""
+        script = self.root / "tools" / "Build-CVA.ps1"
+        script.write_text(f"$lines.Add('schema={schema}')\n", encoding="utf-8")
+        git(self.root, "add", "-A")
+        git(self.root, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+            "commit", "-q", "-m", "script")
+        self.commit = git(self.root, "rev-parse", "HEAD")
+
+    def lines(self, fail: str = "", simulated: str = "none", schema: str = SCHEMA) -> list[str]:
         """A record as Build-CVA.ps1 writes it; fail names the step that failed."""
-        lines = ["schema=k-cva-build/1", "built_at=2026-12-09T10:00:00+01:00",
+        layout = LAYOUTS[schema]
+        build_steps, prototype_steps, run_order = layout.build, layout.prototype, layout.run_order
+        lines = [f"schema={schema}", "built_at=2026-12-09T10:00:00+01:00",
                  f"source_commit={self.commit}", "source_clean=yes",
                  "configuration=prototype",
                  "destination=C:\\Work\\k-cva\\build\\K-CVA_Prototype-0000000.xlsm",
@@ -80,17 +93,17 @@ class Fixture:
         lines += ["excel_build=16.0.19328.20000", "excel_bitness=x64",
                   "excel_os=Windows (64-bit) NT 10.00",
                   "windows=Windows 11 Pro, version 24H2, OS build 26100.4061"]
-        stop = RUN_ORDER.index(fail) if fail else len(RUN_ORDER)
+        stop = run_order.index(fail) if fail else len(run_order)
         results = {name: ("PASS" if index < stop else "FAIL" if index == stop else "NOT_RUN")
-                   for index, name in enumerate(RUN_ORDER)}
-        for name in BUILD_STEPS + PROTOTYPE_STEPS:
-            group = "prototype-check" if name in PROTOTYPE_STEPS else "build"
+                   for index, name in enumerate(run_order)}
+        for name in build_steps + prototype_steps:
+            group = "prototype-check" if name in prototype_steps else "build"
             line = f"step={name}; group={group}; result={results[name]}"
             if results[name] == "PASS" and name in DETAILS:
                 line += f"; detail={DETAILS[name]}"
             lines.append(line)
-        build = "PASS" if all(results[name] == "PASS" for name in BUILD_STEPS) else "FAIL"
-        checks = "PASS" if all(results[name] == "PASS" for name in PROTOTYPE_STEPS) else "FAIL"
+        build = "PASS" if all(results[name] == "PASS" for name in build_steps) else "FAIL"
+        checks = "PASS" if all(results[name] == "PASS" for name in prototype_steps) else "FAIL"
         lines += [f"build={build}",
                   f"prototype_checks={checks}; note=smoke checks kept from the prototype, "
                   "not numerical validation or certification"]
@@ -226,6 +239,43 @@ class BuildRecordTests(unittest.TestCase):
         step = next(line for line in lines if line.startswith("step=prototype-assertions;"))
         self.assertFinding(replace(lines, step, step.replace("22/22", "21/22")),
                            "prototype-assertions passed with detail")
+
+    def test_date_window_must_check_every_date(self) -> None:
+        lines = self.fixture.lines()
+        step = next(line for line in lines if line.startswith("step=date-window;"))
+        self.assertFinding(replace(lines, step, step.replace("3/3", "2/3")),
+                           "date-window passed with detail")
+        self.assertFinding(replace(lines, step, step.split("; detail=")[0]),
+                           "date-window passed with detail ''")
+        self.assertFinding(replace(lines, "step=date-window;", None), "the steps are")
+
+    def test_each_schema_has_its_own_steps(self) -> None:
+        self.assertEqual(SCHEMA, "k-cva-build/2")
+        self.assertEqual(PROTOTYPE_STEPS, ("prototype-assertions", "date-window", "demo"))
+        self.assertEqual(RUN_ORDER[-4:], ("prototype-assertions", "date-window", "demo", "save"))
+        self.assertNotIn("date-window", BUILD_STEPS)
+        # Records written before #277 keep passing against the commits that wrote them
+        old = self.fixture.lines(schema="k-cva-build/1")
+        self.assertFalse(any(line.startswith("step=date-window;") for line in old))
+        self.assertEqual(self.fixture.findings(old), [])
+        for step in LAYOUTS["k-cva-build/1"].run_order:
+            with self.subTest(step=step):
+                self.assertEqual(self.fixture.findings(
+                    self.fixture.lines(fail=step, schema="k-cva-build/1")), [])
+        # A schema 1 record that lists the date-window check, or a schema 2 record without it
+        self.assertFinding(replace(self.fixture.lines(), "schema=", "schema=k-cva-build/1"),
+                           "the steps are")
+        self.assertFinding(replace(old, "schema=", "schema=k-cva-build/2"), "the steps are")
+
+    def test_schema_must_be_the_one_the_script_writes(self) -> None:
+        self.fixture.commit_script("k-cva-build/1")
+        self.assertEqual(self.fixture.findings(self.fixture.lines(schema="k-cva-build/1")), [])
+        self.assertFinding(self.fixture.lines(),
+                           "schema is k-cva-build/2, but tools/Build-CVA.ps1 at")
+        self.fixture.commit_script("k-cva-build/2")
+        self.assertEqual(self.fixture.findings(self.fixture.lines()), [])
+        self.assertFinding(self.fixture.lines(schema="k-cva-build/1"),
+                           "schema is k-cva-build/1, but tools/Build-CVA.ps1 at")
 
     def test_required_fields_and_host(self) -> None:
         lines = self.fixture.lines()

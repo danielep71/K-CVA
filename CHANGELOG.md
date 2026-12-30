@@ -91,6 +91,16 @@ workbook. The #180 entry adds the unvalidated prototype port for v0.2.0.
 
 ### Changed
 
+- The workbook accepts a calculation date of 2025-01-01 or later instead of
+  refusing every date after 2026-12-31: the registered CRR has no end date
+  in the [version applicability](docs/methodology/README.md#version-applicability)
+  table. A date before 2025-01-01 is still refused with `vbObjectError + 2049`,
+  with a message that cites the table; `Params!F7` states the same rule. The
+  build checks the rule in Excel in a new `date-window` step, and its record
+  moves to schema `k-cva-build/2`; `check_build_evidence.py` still accepts
+  records of schema 1 for the commits that wrote them. No formula or result
+  changes (#277).
+
 - *Pull request milestones* runs on `pull_request` instead of
   `pull_request_target`, which GitHub blocks by default on public
   repositories: from 2026-12-05 every pull-request run ended in a startup
