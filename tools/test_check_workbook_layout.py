@@ -118,8 +118,11 @@ def title_rows() -> dict[int, tuple[float, list[str]]]:
 
 
 def sheet_xml(sheet: dict[str, Any]) -> str:
-    rows = "".join(f'<row r="{n}" ht="{ht}" customHeight="1">{"".join(cells)}</row>'
-                   for n, (ht, cells) in sorted(sheet["rows"].items()))
+    styled = sheet.get("row_styles", {})
+    rows = "".join(f'<row r="{n}" ht="{ht}" customHeight="1"'
+                   f'{f" s={chr(34)}{styled[n]}{chr(34)} customFormat={chr(34)}1{chr(34)}" if n in styled else ""}>'
+                   f'{"".join(cells)}</row>'
+                   for n, (ht, cells) in sorted({**{n: (15, []) for n in styled}, **sheet["rows"]}.items()))
     pane = (f'<pane ySplit="{sheet["freeze"] - 1}" topLeftCell="A{sheet["freeze"]}" state="frozen"/>'
             if sheet.get("freeze") else "")
     zoom = f' zoomScale="{sheet["zoom"]}"' if sheet.get("zoom") else ""
@@ -377,7 +380,19 @@ class LayoutGate(unittest.TestCase):
         self.contract["sheets"][1]["input"]["columns"][1]["kind"] = "weight"
         self.assert_finding("input-range", "Data")
 
+    def test_input_cell_inside_the_range(self) -> None:
+        self.spec["sheets"]["Data"]["rows"][6] = (15, [cell("C6", DEFAULT), cell("D6", DEFAULT)])
+        self.assert_finding("input-range", "Data")
+
+    def test_input_row_format_inside_the_range(self) -> None:
+        self.spec["sheets"]["Data"]["row_styles"] = {6: DEFAULT}
+        self.assert_finding("input-range", "Data")
+
     # -- protection
+
+    def test_unlocked_row_format(self) -> None:
+        self.spec["sheets"]["Out"]["row_styles"] = {8: INPUT_ID}
+        self.assert_finding("unlocked-cells", "Out")
 
     def test_sheet_protection(self) -> None:
         self.spec["sheets"]["Out"]["protected"] = False

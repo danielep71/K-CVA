@@ -675,7 +675,8 @@ def input_findings(contract: dict[str, Any], workbook: Workbook, sheet: Sheet,
     wrong = []
     for offset, column in enumerate(spec["columns"]):
         number = first_column + offset
-        for row in (header + 1, last):
+        # Every cell of the range, so that a cell or row format inside it is checked as well as the column's.
+        for row in range(header + 1, last + 1):
             fmt = styles.cell_format(sheet.style_index(number, row))
             font = styles.fonts[fmt.font] if fmt.font < len(styles.fonts) else Font()
             border = styles.borders[fmt.border] if fmt.border < len(styles.borders) else ("", "")
@@ -713,6 +714,16 @@ def inside(areas: Iterable[tuple[int, int, int, int]], column: int, row: int) ->
     return any(a <= column <= c and b <= row <= d for a, b, c, d in areas)
 
 
+def covers_row(areas: Iterable[tuple[int, int, int, int]], row: int) -> bool:
+    """Whether the areas cover every column of a row."""
+    reached = 0
+    for low, _, high, _ in sorted(a for a in areas if a[1] <= row <= a[3]):
+        if low > reached + 1:
+            return False
+        reached = max(reached, high)
+    return reached >= LAST_COLUMN
+
+
 def protection_findings(contract: dict[str, Any], workbook: Workbook, sheet: Sheet,
                         entry: dict[str, Any]) -> list[Finding]:
     styles = workbook.styles
@@ -736,6 +747,10 @@ def protection_findings(contract: dict[str, Any], workbook: Workbook, sheet: She
         return findings
     outside = sorted(f"{column_letters(c)}{r}" for (r, c), cell in sheet.cells.items()
                      if not styles.cell_format(int(cell.get("s", "0"))).locked and not inside(areas, c, r))
+    # A row format reaches every cell of the row that has no format of its own.
+    outside += [f"row {number}" for number, row in sorted(sheet.rows.items())
+                if row.get("customFormat") in ("1", "true") and not styles.cell_format(int(row.get("s", "0"))).locked
+                and not covers_row(areas, number)]
     open_columns = [f"{column_letters(low)}:{column_letters(high)}" for low, high, _, style in sheet.columns
                     if not styles.cell_format(style).locked and not all(
                         inside(areas, c, LAST_ROW) for c in range(low, min(high, LAST_COLUMN) + 1))]
@@ -743,10 +758,11 @@ def protection_findings(contract: dict[str, Any], workbook: Workbook, sheet: She
         add("unlocked-cells", f"unlocked outside the contract's cells: {', '.join((outside + open_columns)[:5])}")
     closed = []
     for low, top, high, bottom in areas:
+        end = bottom if bottom != LAST_ROW else max([top, *sheet.rows])
         for column in range(low, high + 1):
-            row = bottom if bottom != LAST_ROW else top
-            if styles.cell_format(sheet.style_index(column, row)).locked:
-                closed.append(f"{column_letters(column)}{row}")
+            for row in range(top, end + 1):
+                if styles.cell_format(sheet.style_index(column, row)).locked:
+                    closed.append(f"{column_letters(column)}{row}")
             if bottom == LAST_ROW and not any(lo <= column <= hi and not styles.cell_format(st).locked
                                               for lo, hi, _, st in sheet.columns):
                 closed.append(f"column {column_letters(column)} to the bottom")
