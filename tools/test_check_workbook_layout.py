@@ -176,7 +176,8 @@ def write_workbook(path: Path, spec: dict[str, Any]) -> None:
                       for i, (name, state) in enumerate(((n, ' state="hidden"' if s.get("hidden") else "")
                                                         for n, s in sheets.items()), 1))
     names = "".join(f'<definedName name="{n}">{ref}</definedName>' for n, ref in spec["names"].items())
-    protection = '<workbookProtection lockStructure="1"/>' if spec["structure"] else ""
+    password = ' workbookPassword="CC1A"' if spec.get("structure_password") else ""
+    protection = f'<workbookProtection lockStructure="1"{password}/>' if spec["structure"] else ""
     workbook = (f'<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="{MAIN}" xmlns:r="{REL}">{protection}'
                 f'<sheets>{entries}</sheets><definedNames>{names}</definedNames></workbook>')
     relations = "".join(f'<Relationship Id="rId{i}" Type="{REL}/worksheet" Target="worksheets/sheet{i}.xml"/>'
@@ -309,6 +310,11 @@ class LayoutGate(unittest.TestCase):
         self.spec["sheets"]["Out"]["rows"][6][1][1] = f'<c r="D6" s="{DAY_FIRST}"><v>46000</v></c>'
         self.assert_finding("date-format", "Out")
 
+    def test_date_format_with_fractional_seconds(self) -> None:
+        self.spec["styles"] = STYLES.replace('formatCode="dd/mm/yyyy"', 'formatCode="dd/mm/yyyy hh:mm:ss.000"')
+        self.spec["sheets"]["Out"]["rows"][6][1][1] = f'<c r="D6" s="{DAY_FIRST}"><v>46000</v></c>'
+        self.assert_finding("date-format", "Out")
+
     def test_gridlines(self) -> None:
         self.spec["sheets"]["Out"]["gridlines"] = True
         self.assert_finding("gridlines", "Out")
@@ -379,6 +385,10 @@ class LayoutGate(unittest.TestCase):
         self.contract["sheets"][1]["input"]["columns"][1]["header"] = "Value"
         self.assert_finding("input-columns", "Data")
 
+    def test_input_column_after_a_gap(self) -> None:
+        self.spec["sheets"]["Data"]["rows"][4][1].append(cell("F4", HEADER, "Extra"))
+        self.assert_finding("input-columns", "Data")
+
     def test_input_table(self) -> None:
         self.spec["sheets"]["Data"]["table"] = True
         self.assert_finding("input-range", "Data")
@@ -425,6 +435,10 @@ class LayoutGate(unittest.TestCase):
     def test_working_sheet_is_never_protected(self) -> None:
         self.spec["sheets"]["Work"]["protected"] = True
         self.assert_finding("protection", "Work")
+
+    def test_structure_password(self) -> None:
+        self.spec["structure_password"] = True
+        self.assert_finding("protection", gate.WORKBOOK)
 
     def test_structure_protection(self) -> None:
         self.spec["structure"] = False
@@ -497,6 +511,8 @@ class Helpers(unittest.TestCase):
         self.assertTrue(gate.is_date_format(styles, 165))
         self.assertFalse(gate.is_date_format(styles, 164))
         self.assertFalse(gate.is_date_format(styles, 166))
+        styles.number_formats[167] = "yyyy-mm-dd hh:mm:ss.000"
+        self.assertTrue(gate.is_date_format(styles, 167))
 
     def test_ranges(self) -> None:
         self.assertEqual((3, 4, 3, 4), gate.parse_range("$C$4"))

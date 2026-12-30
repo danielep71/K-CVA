@@ -181,6 +181,7 @@ class Workbook:
     styles: Styles
     strings: list[str]
     structure_locked: bool
+    structure_password: bool = False
 
     def sheet(self, name: str) -> Sheet | None:
         return next((s for s in self.sheets if s.name == name), None)
@@ -279,6 +280,8 @@ def is_date_format(styles: Styles, number_format: int) -> bool:
     if code is None:
         return False
     bare = QUOTED.sub("", code.split(";")[0])
+    # Fractional seconds (ss.000) are the one place a date or time format holds digit placeholders.
+    bare = re.sub(r"(?i)(?<=s)\.0+", "", bare)
     return bool(DATE_TOKEN.search(bare)) and not re.search(r"[0#?]", bare)
 
 
@@ -337,7 +340,10 @@ def read_workbook(path: Path) -> Workbook:
                 names[defined.get("name", "")] = (owner, *area)
         protection = workbook.find("m:workbookProtection", NS)
         locked = protection is not None and protection.get("lockStructure") in ("1", "true")
-        return Workbook(sheets, names, styles, strings, locked)
+        password = protection is not None and any(
+            protection.get(key) for key in ("workbookPassword", "workbookHashValue", "revisionsPassword",
+                                            "revisionsHashValue"))
+        return Workbook(sheets, names, styles, strings, locked, password)
 
 
 def cell_text(workbook: Workbook, cell: ET.Element | None) -> str:
@@ -670,10 +676,11 @@ def input_findings(contract: dict[str, Any], workbook: Workbook, sheet: Sheet,
     expected = [c["header"] for c in spec["columns"]]
     if headers != expected:
         add("input-columns", f"headers {headers}, the contract has {expected}")
-    extra = cell_text(workbook, sheet.cells.get((header, first_column + len(expected))))
-    if extra.strip():
-        add("input-columns", f"column {column_letters(first_column + len(expected))} has the header {extra!r}, "
-                             "which the contract does not list")
+    beyond = first_column + len(expected)
+    extra = [f"{column_letters(c)} {text!r}" for (r, c), cell in sorted(sheet.cells.items())
+             if r == header and c >= beyond and (text := cell_text(workbook, cell)).strip()]
+    if extra:
+        add("input-columns", f"headers the contract does not list: {', '.join(extra[:4])}")
     if sheet.root.find("m:tableParts/m:tablePart", NS) is not None:
         add("input-range", "holds an Excel table; inputs are a fixed pre-formatted range")
     last = header + spec["capacity"]
@@ -828,6 +835,9 @@ def workbook_findings(contract: dict[str, Any], workbook: Workbook) -> list[Find
                                                                 f"{style['vertical_alignment']}"))
     if not workbook.structure_locked:
         findings.append(Finding("protection", WORKBOOK, "the workbook structure is not protected"))
+    elif workbook.structure_password:
+        findings.append(Finding("protection", WORKBOOK,
+                                "the workbook structure has a password; the workbook uses none"))
     return findings
 
 
