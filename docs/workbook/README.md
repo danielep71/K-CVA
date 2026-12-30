@@ -147,7 +147,9 @@ range is a fixed, pre-formatted block, not an Excel table: from the first
 record row down to the capacity below, every cell of its columns is unlocked,
 Aptos 9 on `FFF2CC` with thin `BFBFBF` borders, in the number format of its
 column's kind. Each input column is also unlocked through its column format,
-so that a row pasted below the capacity is still editable.
+so that a row pasted below the capacity is still editable; every cell above
+the block, in the title block and the header row, keeps a locked format of
+its own, since a cell without one takes the column's.
 
 | Kind | Number format | Used for |
 | --- | --- | --- |

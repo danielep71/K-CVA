@@ -724,6 +724,44 @@ def covers_row(areas: Iterable[tuple[int, int, int, int]], row: int) -> bool:
     return reached >= LAST_COLUMN
 
 
+def unlocked_outside(styles: Styles, sheet: Sheet, areas: list[tuple[int, int, int, int]]) -> list[str]:
+    """Cells, rows and columns a user could edit outside the contract's areas."""
+    outside = sorted(f"{column_letters(c)}{r}" for (r, c), cell in sheet.cells.items()
+                     if not styles.cell_format(int(cell.get("s", "0"))).locked and not inside(areas, c, r))
+    # A row format reaches every cell of the row that has no format of its own.
+    outside += [f"row {number}" for number, row in sorted(sheet.rows.items())
+                if row.get("customFormat") in ("1", "true") and not styles.cell_format(int(row.get("s", "0"))).locked
+                and not covers_row(areas, number)]
+    # A column format reaches every cell of the column that has no format of its own: the whole column
+    # outside an input block, and the rows above one.
+    for low, high, _, style in sheet.columns:
+        if styles.cell_format(style).locked:
+            continue
+        for column in range(low, min(high, LAST_COLUMN) + 1):
+            tops = [top for a, top, c, bottom in areas if a <= column <= c and bottom == LAST_ROW]
+            if not tops:
+                outside.append(f"column {column_letters(column)}")
+                continue
+            outside += [f"{column_letters(column)}{row}" for row in range(1, min(tops))
+                        if not styles.cell_format(sheet.style_index(column, row)).locked]
+    return outside
+
+
+def locked_inside(styles: Styles, sheet: Sheet, areas: list[tuple[int, int, int, int]]) -> list[str]:
+    """Cells of the contract's areas that are locked, and input columns not unlocked to the bottom."""
+    closed = []
+    for low, top, high, bottom in areas:
+        end = bottom if bottom != LAST_ROW else max([top, *sheet.rows])
+        for column in range(low, high + 1):
+            for row in range(top, end + 1):
+                if styles.cell_format(sheet.style_index(column, row)).locked:
+                    closed.append(f"{column_letters(column)}{row}")
+            if bottom == LAST_ROW and not any(lo <= column <= hi and not styles.cell_format(st).locked
+                                              for lo, hi, _, st in sheet.columns):
+                closed.append(f"column {column_letters(column)} to the bottom")
+    return sorted(set(closed))
+
+
 def protection_findings(contract: dict[str, Any], workbook: Workbook, sheet: Sheet,
                         entry: dict[str, Any]) -> list[Finding]:
     styles = workbook.styles
@@ -745,29 +783,12 @@ def protection_findings(contract: dict[str, Any], workbook: Workbook, sheet: She
         add("named-cells", f"no workbook name {', '.join(missing)} on the sheet for its unlocked cells")
     if working:
         return findings
-    outside = sorted(f"{column_letters(c)}{r}" for (r, c), cell in sheet.cells.items()
-                     if not styles.cell_format(int(cell.get("s", "0"))).locked and not inside(areas, c, r))
-    # A row format reaches every cell of the row that has no format of its own.
-    outside += [f"row {number}" for number, row in sorted(sheet.rows.items())
-                if row.get("customFormat") in ("1", "true") and not styles.cell_format(int(row.get("s", "0"))).locked
-                and not covers_row(areas, number)]
-    open_columns = [f"{column_letters(low)}:{column_letters(high)}" for low, high, _, style in sheet.columns
-                    if not styles.cell_format(style).locked and not all(
-                        inside(areas, c, LAST_ROW) for c in range(low, min(high, LAST_COLUMN) + 1))]
-    if outside or open_columns:
-        add("unlocked-cells", f"unlocked outside the contract's cells: {', '.join((outside + open_columns)[:5])}")
-    closed = []
-    for low, top, high, bottom in areas:
-        end = bottom if bottom != LAST_ROW else max([top, *sheet.rows])
-        for column in range(low, high + 1):
-            for row in range(top, end + 1):
-                if styles.cell_format(sheet.style_index(column, row)).locked:
-                    closed.append(f"{column_letters(column)}{row}")
-            if bottom == LAST_ROW and not any(lo <= column <= hi and not styles.cell_format(st).locked
-                                              for lo, hi, _, st in sheet.columns):
-                closed.append(f"column {column_letters(column)} to the bottom")
+    outside = unlocked_outside(styles, sheet, areas)
+    if outside:
+        add("unlocked-cells", f"unlocked outside the contract's cells: {', '.join(outside[:5])}")
+    closed = locked_inside(styles, sheet, areas)
     if closed:
-        add("unlocked-cells", f"locked, but the contract unlocks them: {', '.join(sorted(set(closed))[:5])}")
+        add("unlocked-cells", f"locked, but the contract unlocks them: {', '.join(closed[:5])}")
     fill = contract["style"]["input_cell"]["fill"]
     yellow = sorted(f"{column_letters(c)}{r}" for (r, c), cell in sheet.cells.items()
                     if (fmt := styles.cell_format(int(cell.get("s", "0")))).locked and styles.fills[fmt.fill] == fill)

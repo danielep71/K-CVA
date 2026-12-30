@@ -149,6 +149,8 @@ def workbook_spec() -> dict[str, Any]:
     home_rows[5] = (15, [cell("C5", INPUT_ID, "note")])
     home = {"tab": "1F3864", "cols": frame(), "rows": home_rows, "protected": True}
     data_rows = title_rows()
+    for number, style in ((1, BAND), (2, TITLE), (3, DESCRIPTION)):
+        data_rows[number][1].append(cell(f"D{number}", style))
     data_rows[4] = (30, [cell("C4", HEADER, "ID"), cell("D4", HEADER, "Amount")])
     data_rows[5] = (15, [cell("C5", INPUT_ID, "A1"), cell("D5", INPUT_AMOUNT)])
     data_rows[7] = (15, [cell("C7", INPUT_ID), cell("D7", INPUT_AMOUNT)])
@@ -420,6 +422,10 @@ class LayoutGate(unittest.TestCase):
 
     def test_input_column_open_to_the_bottom(self) -> None:
         self.spec["sheets"]["Data"]["cols"][3] = (4, 4, 20, DEFAULT)
+        self.assert_finding("unlocked-cells", "Data")
+
+    def test_unlocked_column_reaches_above_the_input_block(self) -> None:
+        self.spec["sheets"]["Data"]["rows"][2] = (26.1, [cell("C2", TITLE, "Title")])
         self.assert_finding("unlocked-cells", "Data")
 
     def test_input_fill_means_editable(self) -> None:
