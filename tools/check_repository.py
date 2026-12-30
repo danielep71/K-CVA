@@ -145,6 +145,7 @@ def main() -> int:
         for gate in ('source', 'conditionals', 'jumps', 'public_api', 'dependencies'):
             run('vba-' + gate.replace('_', '-'), [sys.executable, f'tools/check_vba_{gate}.py'])
         run('prototype-layout', [sys.executable, 'tools/check_prototype.py'])
+        run('workbook-layout', [sys.executable, 'tools/check_workbook_layout.py'])
         for path in tracked:
             if path.endswith('.mjs'):
                 run('syntax-' + Path(path).stem, ['node', '--check', path])
