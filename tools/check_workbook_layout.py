@@ -245,9 +245,14 @@ def read_styles(part: bytes) -> Styles:
         solid = pattern is not None and pattern.get("patternType") == "solid"
         styles.fills.append(color_of(pattern.find("m:fgColor", NS)) if solid and pattern is not None else "")
     for border in root.findall("m:borders/m:border", NS):
-        left = border.find("m:left", NS)
-        styles.borders.append((left.get("style", "") if left is not None else "",
-                               color_of(left.find("m:color", NS)) if left is not None else ""))
+        # A border is (style, colour) when its four edges agree, and ("mixed", "") when they do not.
+        edges = set()
+        for side in ("left", "right", "top", "bottom"):
+            edge = border.find(f"m:{side}", NS)
+            colour = edge.find("m:color", NS) if edge is not None else None
+            edges.add((edge.get("style", "") if edge is not None else "",
+                       color_of(colour) if colour is not None else ""))
+        styles.borders.append(edges.pop() if len(edges) == 1 else ("mixed", ""))
     for number_format in root.findall("m:numFmts/m:numFmt", NS):
         styles.number_formats[int(number_format.get("numFmtId", "0"))] = number_format.get("formatCode", "")
     for xf in root.findall("m:cellXfs/m:xf", NS):
@@ -728,6 +733,9 @@ def unlocked_outside(styles: Styles, sheet: Sheet, areas: list[tuple[int, int, i
     """Cells, rows and columns a user could edit outside the contract's areas."""
     outside = sorted(f"{column_letters(c)}{r}" for (r, c), cell in sheet.cells.items()
                      if not styles.cell_format(int(cell.get("s", "0"))).locked and not inside(areas, c, r))
+    # The default format reaches every cell with no cell, row or column format of its own.
+    if not styles.cell_format(0).locked:
+        outside.insert(0, "every cell without a format of its own (the default format is unlocked)")
     # A row format reaches every cell of the row that has no format of its own.
     outside += [f"row {number}" for number, row in sorted(sheet.rows.items())
                 if row.get("customFormat") in ("1", "true") and not styles.cell_format(int(row.get("s", "0"))).locked

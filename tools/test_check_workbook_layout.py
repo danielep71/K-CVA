@@ -390,7 +390,24 @@ class LayoutGate(unittest.TestCase):
         self.spec["sheets"]["Data"]["row_styles"] = {6: DEFAULT}
         self.assert_finding("input-range", "Data")
 
+    def test_border_on_every_side(self) -> None:
+        self.spec["styles"] = STYLES.replace('<right style="thin"><color rgb="FFBFBFBF"/></right>', "", 1)
+        self.assert_finding("header-style", "Data")
+        self.assert_finding("input-range", "Data")
+
     # -- protection
+
+    def test_unlocked_default_format(self) -> None:
+        locked_copy = '<xf fontId="0" fillId="0" borderId="0" numFmtId="0"><alignment vertical="center"/></xf>'
+        self.spec["styles"] = STYLES.replace(
+            locked_copy, locked_copy.replace("</xf>", '<protection locked="0"/></xf>'), 1).replace(
+            '<cellXfs count="10">', '<cellXfs count="11">').replace("</cellXfs>", f"{locked_copy}\n</cellXfs>")
+        for sheet in self.spec["sheets"].values():
+            sheet["cols"] = [(lo, hi, width, 10 if style == DEFAULT else style)
+                             for lo, hi, width, style in sheet["cols"]]
+            for number, (height, cells) in sheet["rows"].items():
+                sheet["rows"][number] = (height, [c.replace(' s="0"', ' s="10"') for c in cells])
+        self.assert_finding("unlocked-cells", "Out")
 
     def test_unlocked_row_format(self) -> None:
         self.spec["sheets"]["Out"]["row_styles"] = {8: INPUT_ID}
