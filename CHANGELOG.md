@@ -91,6 +91,14 @@ workbook. The #180 entry adds the unvalidated prototype port for v0.2.0.
 
 ### Changed
 
+- The workbook template no longer calls the prototype's expected values
+  independent: `TestCatalogue!C3` and `README!D13` describe them as
+  `illustrative`, the class the
+  [test-case contract](docs/methodology/TEST_CASES.md#reference-classes)
+  gives a value computed by the prototype's own script, and the prototype
+  methodology note, the repository structure and the test guide say the same.
+  Expected values, fixtures and the reference script are unchanged (#279).
+
 - The workbook accepts a calculation date of 2025-01-01 or later instead of
   refusing every date after 2026-12-31: the registered CRR has no end date
   in the [version applicability](docs/methodology/README.md#version-applicability)

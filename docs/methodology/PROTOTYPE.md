@@ -43,6 +43,15 @@ DF, and pairwise covariance: sum(x²)+2 rho² sum_(i<j)(xi xj), instead of the
 engine's systematic/idiosyncratic aggregation. Cases are synthetic analytical
 checks, not third-party or published benchmark validation.
 
+> **Reference class (#279).** The "independent reference" above is the
+> prototype's own script, `tests/derivations/prototype_reference.py`, written
+> with the prototype; its pairwise covariance is algebraically the same
+> aggregation as the engine's. Under the test-case contract its values are
+> `illustrative`, not `independent`, which is reserved for an external
+> implementation registered with an ID starting `IMPL-`
+> ([reference classes](TEST_CASES.md#reference-classes)). The retained
+> sentence is kept as delivered.
+
 Prototype implementation choices for previously open K-CVA decisions:
 one reporting currency; supplied EAD/maturity; explicit caller attestations;
 positive protection-bought hedge notionals; one pre-aggregated index row;

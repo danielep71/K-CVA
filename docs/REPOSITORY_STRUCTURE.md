@@ -29,8 +29,8 @@ Architecture and static checks are not numerical or Excel acceptance.
 | `src/classes/` | Host-independent record/model classes if required | Reserved. |
 | `src/workbook/`, `src/forms/` | Excel adapters, document modules and optional forms | Prototype port present (#180); forms remain reserved. |
 | `tests/` | Verification guide, harness, synthetic fixtures and expected values | Guide, VBA harness and neutral example suite in `tests/modules/` (#10); [recorded Excel scaffold run](evidence/excel-run-194e9cd.md) passed (#11); no numerical CVA validation. |
-| `tests/fixtures/`, `tests/expected/` | Inputs and independently justified expected results | One illustrative format example ([TEST_CASES.md](methodology/TEST_CASES.md)); prototype intake cases in `prototype/` subfolders are not registered regulatory fixtures (#180), are labelled unvalidated and keep the archive's bytes, checked by the `prototype-layout` gate (#183). |
-| `tests/derivations/` | Independent Python reference calculations | Prototype port present (#180). |
+| `tests/fixtures/`, `tests/expected/` | Inputs and expected results, each with its [reference class](methodology/TEST_CASES.md#reference-classes) | One illustrative format example ([TEST_CASES.md](methodology/TEST_CASES.md)); prototype intake cases in `prototype/` subfolders are not registered regulatory fixtures (#180), are labelled unvalidated and keep the archive's bytes, checked by the `prototype-layout` gate (#183). |
+| `tests/derivations/` | Python reference calculations, separate from the production VBA; their values are `illustrative` ([reference classes](methodology/TEST_CASES.md#reference-classes)) | Prototype port present (#180): the prototype's own script, `illustrative` (#279). |
 | `tests/evidence/` | Deliberately retained, reviewed evidence tied to a source commit | Reserved. An Excel run is recorded as in [INSTALLATION.md](../INSTALLATION.md#recording-an-excel-run): its folder stays outside Git, its report goes into the issue (#11). |
 | `tools/` | Repository checks, build and evidence tooling | Issue-policy checker and tests, [check_repository.py](../tools/check_repository.py), [actionlint-lock.json](../tools/actionlint-lock.json) and the static VBA checks (`check_vba_*.py`, `vba_lexer.py`) present; see [CI.md](CI.md). The workbook builder, VBA export and synchronisation scripts are described in the [porting record](prototype/PORTING.md#synchronising-vba-with-a-workbook). |
 | `examples/modules/` | Synthetic VBA examples using supported API only | Reserved. |
@@ -104,8 +104,8 @@ status, output units and intermediate audit values. Distinguish invalid input,
 unsupported scope and numerical failure. Never silently substitute defaults,
 coerce missing values to zero, or present partial results as successful capital.
 
-Fixture contracts must trace every expected value to a source or independent
-derivation and define absolute/relative tolerances and rounding explicitly.
+Fixture contracts must trace every expected value to a source or a documented
+derivation, with its reference class, and define absolute/relative tolerances and rounding explicitly.
 No numeric tolerance or regulatory parameter is chosen here; #8 owns those
 decisions. Evidence must identify source commit, host/tool versions, inputs,
 expected and actual outputs, commands and pass/fail status (#11).
